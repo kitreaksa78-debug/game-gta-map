@@ -28,7 +28,33 @@ Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville
 ពេលចុច GO ហ្គេមគូរផ្លូវពណ៌ខៀវតាមផ្លូវពិត ដាក់បង្គោលពន្លឺនៅគោលដៅ និងបង្ហាញចម្ងាយលើ HUD និង
 minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេមបញ្ចុះគុណភាពស្វ័យប្រវត្តិ (បិទស្រមោល បន្ថយចម្ងាយមើល)។
 
-## សាកលេង · Run
+## ទាញ APK សម្រាប់ទូរស័ព្ទ Android · Install the Android APK
+**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (57 MB, arm64-v8a, Android 7.0+, landscape)
+- ទាញយកលើទូរស័ព្ទ realme ដោយបើក link នេះ៖
+  `https://github.com/kitreaksa78-debug/game-gta-map/raw/main/build/KampongSomExplorer.apk`
+- បន្ទាប់មកបើក File Manager → Downloads → ចុចលើ `KampongSomExplorer.apk` → **Install**។
+  បើទូរស័ព្ទសួរ "Allow from this source / អនុញ្ញាតការដំឡើងពីប្រភពនេះ" សូមបើក (Settings → Apps → Special access →
+  Install unknown apps → Browser/File Manager → Allow)។
+- បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
+- ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
+- App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
+- Package `com.kitreaksa.kampongsom`, version 1.0.0 (versionCode 1); signature schemes v2 + v3។
+- ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (128 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### សាង APK ឡើងវិញ · Re-export APK
+```bash
+export JAVA_HOME=.../tc/jdk ANDROID_HOME=.../tc/sdk
+export PATH="$JAVA_HOME/bin:$PATH"
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=.../tc/android/release.keystore
+export GODOT_ANDROID_KEYSTORE_RELEASE_USER=kampongsom
+export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=...   # មានក្នុង tc/android/release_pass.txt (ក្រៅ repo)
+godot --headless --path . --export-release "Android" build/KampongSomExplorer.apk
+```
+ត្រូវដំឡើង Godot export templates 4.8 (`~/.local/share/godot/export_templates/4.8.stable/`)
+និង Android SDK build-tools 36.1.0 + platform android-36។ Release keystore មិននៅក្នុង repo
+(បើបាត់ key នេះ ការដំឡើង update លើ app ចាស់ត្រូវលុប app ចាស់មុន)។
+
+## សាកលេងលើកុំព្យូទ័រ · Run in Godot
 1. ដំឡើង Godot **4.8** (GL Compatibility renderer)។
 2. បើក `project.godot` ហើយចុច Run (F5) ឬពី command line:
    ```bash

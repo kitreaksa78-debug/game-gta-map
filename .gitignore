@@ -2,4 +2,5 @@
 tools/__pycache__/
 tools/_texture_sheet.jpg
 tools/_texture_sheet.jpg.import
+build/*.idsig
 *.tmp
