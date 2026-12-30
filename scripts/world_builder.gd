@@ -1,0 +1,134 @@
+class_name KWorldBuilder
+extends Node3D
+## Builds the environment: DEM terrain chunks, 128 city GLB chunks (roads + buildings +
+## overlays), scattered prop MultiMeshes, and the shader ocean around the coast.
+
+var map_data: KMapData
+var ocean: MeshInstance3D
+var ocean_mat: ShaderMaterial
+var terrain_nodes: Array = []
+var city_nodes: Array = []
+var prop_nodes: Array = []
+var _city_range := 1500.0
+var _prop_range := 1050.0
+
+func build(md: KMapData) -> void:
+	map_data = md
+	_build_ocean()
+	_build_terrain()
+	_build_city()
+	_build_props()
+
+func _build_ocean() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(47000.0, 47000.0)
+	plane.subdivide_width = 0
+	plane.subdivide_depth = 0
+	ocean_mat = ShaderMaterial.new()
+	ocean_mat.shader = load("res://shaders/ocean.gdshader") as Shader
+	ocean_mat.set_shader_parameter("coast", KMaterialLibrary.tex("coast_mask"))
+	ocean_mat.set_shader_parameter("wnormal", KMaterialLibrary.tex("water_normal"))
+	ocean_mat.set_shader_parameter("wnoise", KMaterialLibrary.tex("water_noise"))
+	ocean_mat.set_shader_parameter("bounds", Vector4(map_data.min_x, map_data.min_z, map_data.max_x, map_data.max_z))
+	ocean = MeshInstance3D.new()
+	ocean.name = "Ocean"
+	ocean.mesh = plane
+	ocean.material_override = ocean_mat
+	ocean.position = Vector3(0.0, 0.0, 0.0)
+	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ocean.extra_cull_margin = 16384.0
+	add_child(ocean)
+
+func _list_glbs(dir_path: String) -> Array:
+	var out: Array = []
+	for f in ResourceLoader.list_directory(dir_path):
+		if f.ends_with(".glb"):
+			out.append(f)
+	out.sort()
+	return out
+
+func _build_terrain() -> void:
+	var dir_path := "res://assets/models/world"
+	for f in _list_glbs(dir_path):
+		var node := KModelLib.instantiate(dir_path + "/" + f, true)
+		if node == null:
+			continue
+		node.name = "T_" + f.get_basename()
+		KModelLib.set_shadows(node, false)
+		KModelLib.set_visibility_range(node, 4600.0, 400.0)
+		add_child(node)
+		terrain_nodes.append(node)
+
+func _build_city() -> void:
+	var dir_path := "res://assets/models/city"
+	for f in _list_glbs(dir_path):
+		var node := KModelLib.instantiate(dir_path + "/" + f, true)
+		if node == null:
+			continue
+		node.name = "C_" + f.get_basename()
+		KModelLib.set_shadows(node, true)
+		KModelLib.set_visibility_range(node, _city_range, 160.0)
+		add_child(node)
+		city_nodes.append(node)
+
+func _build_props() -> void:
+	var path := "res://assets/map/props.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		return
+	var models: Array = parsed.get("models", [])
+	var groups: Array = []
+	groups.resize(models.size())
+	for i in range(models.size()):
+		groups[i] = []
+	for inst in parsed.get("instances", []):
+		var mi := int(inst[0])
+		if mi >= 0 and mi < groups.size():
+			groups[mi].append(inst)
+	for mi in range(models.size()):
+		var list: Array = groups[mi]
+		if list.is_empty():
+			continue
+		var mname: String = str(models[mi])
+		var mesh := KModelLib.prop_mesh("res://assets/models/props/%s.glb" % mname)
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = false
+		mm.use_custom_data = false
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in range(list.size()):
+			var it: Array = list[i]
+			var x := float(it[1])
+			var y := float(it[2])
+			var z := float(it[3])
+			var yaw := float(it[4])
+			var sc := float(it[5])
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc))
+			mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y, z)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "P_" + mname
+		mmi.multimesh = mm
+		mmi.visibility_range_end = _prop_range
+		mmi.visibility_range_end_margin = 110.0
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mmi)
+		prop_nodes.append(mmi)
+
+func set_quality(low: bool) -> void:
+	_city_range = 1100.0 if low else 1500.0
+	_prop_range = 760.0 if low else 1050.0
+	for n in city_nodes:
+		KModelLib.set_visibility_range(n, _city_range, 160.0)
+	for n in prop_nodes:
+		var gi := n as GeometryInstance3D
+		gi.visibility_range_end = _prop_range
+		gi.visibility_range_end_margin = 100.0
+
+func set_night(v: float) -> void:
+	if ocean_mat != null:
+		ocean_mat.set_shader_parameter("night", v)

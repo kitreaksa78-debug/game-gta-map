@@ -1,0 +1,687 @@
+extends Node3D
+## Kampong Som Explorer - Godot 4 entry scene.
+## Real OSM + DEM map of Kampong Som / Sihanoukville, on-foot exploration with A* routing,
+## procedural GLB landmarks, city chunks, props, PBR/shaders, day-night cycle and mobile HUD.
+
+const START_LANDMARK := "Two Golden Lions Roundabout"
+const TIME_PRESETS := [
+	{"hour": 15.5, "label": "ម៉ោង · 15:30"},
+	{"hour": 18.1, "label": "ម៉ោង · 18:06"},
+	{"hour": 21.0, "label": "ម៉ោង · 21:00"},
+	{"hour": 8.0, "label": "ម៉ោង · 08:00"},
+]
+
+var map_data: KMapData
+var world: KWorldBuilder
+var landmark_builder: KLandmarkBuilder
+var navigation: KNavigation
+var landmarks: Array = []
+var dest_specs: Array = []
+
+var walker: KWalker
+var hud: KHud
+var camera: Camera3D
+var sun: DirectionalLight3D
+var world_env: WorldEnvironment
+var env: Environment
+var sky_mat: ShaderMaterial
+var route_line: MeshInstance3D
+var route_mat: StandardMaterial3D
+var beacon: MeshInstance3D
+
+var active_dest: Vector2 = Vector2.INF
+var active_dest_name: String = ""
+var route_points: PackedVector2Array = PackedVector2Array()
+var _arrived: bool = false
+var cam_yaw_offset: float = 0.0
+var cam_pitch: float = 0.29
+var cam_distance: float = 7.6
+var _look_index: int = -99
+var _look_last: Vector2 = Vector2.ZERO
+var _night: float = 0.0
+var _time_index: int = 0
+var _quality_low: bool = false
+var _fps_timer: float = 0.0
+var _fps_frames: int = 0
+var _fps: float = 60.0
+var _smoke_running: bool = false
+
+func _ready() -> void:
+	KMaterialLibrary.build()
+	map_data = KMapData.new()
+	if not map_data.load_file("res://assets/map/kampong_som.bin"):
+		push_error("Failed to load res://assets/map/kampong_som.bin")
+		get_tree().quit(1)
+		return
+	var lm_text := FileAccess.get_file_as_string("res://assets/map/landmarks.json")
+	var parsed = JSON.parse_string(lm_text)
+	if parsed is Array:
+		landmarks = parsed
+	for lm in landmarks:
+		if bool(lm.get("dest", false)):
+			dest_specs.append({
+				"name": str(lm["name"]),
+				"name_km": str(lm.get("name_km", "")),
+				"type": str(lm.get("type", "")),
+				"pos": Vector2(float(lm["x"]), float(lm["z"])),
+			})
+
+	_setup_environment()
+
+	world = KWorldBuilder.new()
+	world.name = "World"
+	add_child(world)
+	world.build(map_data)
+
+	landmark_builder = KLandmarkBuilder.new()
+	landmark_builder.name = "Landmarks"
+	add_child(landmark_builder)
+	landmark_builder.build(map_data, landmarks)
+
+	navigation = KNavigation.new()
+	navigation.build(map_data)
+
+	_setup_camera()
+	_setup_player()
+	_setup_route_visuals()
+
+	hud = KHud.new()
+	hud.name = "HUD"
+	add_child(hud)
+	hud.setup(self, map_data, dest_specs)
+	set_time(TIME_PRESETS[_time_index]["hour"] as float)
+	hud.set_time_label(TIME_PRESETS[_time_index]["label"] as String)
+	hud.set_quality_label(_quality_text())
+	_update_camera(1.0 / 60.0, true)
+
+	var args := OS.get_cmdline_user_args()
+	if "--smoke-test" in args:
+		_smoke_running = true
+		_run_smoke_test.call_deferred()
+
+# ------------------------------------------------------------------ environment
+func _setup_environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/sky.gdshader") as Shader
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.72, 0.86)
+	env.ambient_light_energy = 0.62
+	env.ambient_light_sky_contribution = 0.0
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.72, 0.82, 0.92)
+	env.fog_density = 0.00045
+	env.fog_sky_affect = 0.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.1
+
+	world_env = WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = env
+	add_child(world_env)
+
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 1.3
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 150.0
+	sun.directional_shadow_fade_start = 0.8
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.06
+	add_child(sun)
+
+func set_time(hour: float) -> void:
+	var ang := (hour - 6.0) / 12.0 * PI
+	var sy := sin(ang)
+	var cxz := cos(ang)
+	var az := 0.9 + (hour / 24.0) * TAU
+	var toward_sun := Vector3(cos(az) * cxz, sy, sin(az) * cxz)
+	if toward_sun.length() < 0.01:
+		toward_sun = Vector3(0.25, 0.9, 0.35)
+	toward_sun = toward_sun.normalized()
+	var nf := clampf((-sy + 0.08) * 2.4, 0.0, 1.0)
+	_night = nf
+	var moonlight := Vector3(-0.35, 0.85, 0.3).normalized()
+	var light_dir := -toward_sun
+	if sy < -0.08:
+		light_dir = -moonlight
+		sun.light_color = Color(0.62, 0.72, 0.95)
+		sun.light_energy = 0.24
+	elif sy < 0.28:
+		var warm := clampf((sy + 0.08) / 0.36, 0.0, 1.0)
+		sun.light_color = Color(1.0, 0.56, 0.3).lerp(Color(1.0, 0.95, 0.86), warm)
+		sun.light_energy = 0.32 + warm * 1.0
+	else:
+		sun.light_color = Color(1.0, 0.96, 0.88)
+		sun.light_energy = 1.32
+	sun.transform.basis = Basis.looking_at(light_dir, Vector3.UP)
+	sun.shadow_enabled = (not _quality_low) and (sy > 0.02)
+
+	env.ambient_light_color = Color(0.62, 0.72, 0.86).lerp(Color(0.15, 0.21, 0.38), nf)
+	env.ambient_light_energy = lerpf(0.62, 0.52, nf)
+	env.fog_light_color = Color(0.72, 0.82, 0.92).lerp(Color(0.035, 0.05, 0.09), nf)
+	env.fog_density = lerpf(0.00045, 0.0006, nf)
+	env.tonemap_exposure = lerpf(1.05, 1.1, nf)
+	if sky_mat != null:
+		sky_mat.set_shader_parameter("night", nf)
+		sky_mat.set_shader_parameter("sun_dir", toward_sun if sy > -0.05 else moonlight)
+	KMaterialLibrary.set_night(nf)
+	if world != null:
+		world.set_night(nf)
+
+func is_night() -> bool:
+	return _night > 0.45
+
+func toggle_time() -> void:
+	_time_index = (_time_index + 1) % TIME_PRESETS.size()
+	var p: Dictionary = TIME_PRESETS[_time_index]
+	set_time(float(p["hour"]))
+	hud.set_time_label(str(p["label"]))
+	hud.show_message(str(p["label"]), 2.0)
+
+func _quality_text() -> String:
+	return "ទាប Low" if _quality_low else "ខ្ពស់ High"
+
+func toggle_quality() -> void:
+	_set_quality(not _quality_low)
+	hud.set_quality_label(_quality_text())
+	hud.show_message("គុណភាព · " + _quality_text(), 2.0)
+
+func _set_quality(low: bool) -> void:
+	_quality_low = low
+	if world != null:
+		world.set_quality(low)
+	if landmark_builder != null:
+		landmark_builder.set_visibility(1350.0 if low else 2000.0)
+	if camera != null:
+		camera.far = 2600.0 if low else 5200.0
+	if sun != null:
+		var ang := (float(TIME_PRESETS[_time_index]["hour"]) - 6.0) / 12.0 * PI
+		sun.shadow_enabled = (not low) and (sin(ang) > 0.02)
+	if hud != null:
+		hud.set_quality_label(_quality_text())
+
+# ------------------------------------------------------------------ camera + player + route visuals
+func _setup_camera() -> void:
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = 68.0
+	camera.near = 0.2
+	camera.far = 5200.0
+	camera.current = true
+	add_child(camera)
+
+func _setup_player() -> void:
+	var start_lm := {}
+	for lm in landmarks:
+		if str(lm.get("name", "")) == START_LANDMARK:
+			start_lm = lm
+	var lx := float(start_lm.get("x", -1790.0))
+	var lz := float(start_lm.get("z", 1588.0))
+	var info := map_data.nearest_road_point(lx, lz, 90.0)
+	var start_pos := Vector2(lx, lz)
+	var start_dir := Vector2(0.0, -1.0)
+	if not info.is_empty():
+		start_pos = info["pos"]
+		start_dir = info["dir"]
+	var start_yaw := atan2(-start_dir.x, -start_dir.y)
+	if map_data.is_inside_building(start_pos.x + start_dir.x * 2.0, start_pos.y + start_dir.y * 2.0) or not map_data.can_walk(start_pos.x + start_dir.x * 2.0, start_pos.y + start_dir.y * 2.0):
+		start_dir = -start_dir
+		start_yaw = atan2(-start_dir.x, -start_dir.y)
+
+	walker = KWalker.new()
+	walker.name = "Walker"
+	walker.map_data = map_data
+	add_child(walker)
+	var ch := KModelLib.instantiate("res://assets/models/character/explorer.glb", true)
+	if ch != null:
+		walker.setup_model(ch)
+	else:
+		push_warning("Could not load explorer.glb")
+	walker.place_at(start_pos, start_yaw)
+
+func _setup_route_visuals() -> void:
+	route_mat = StandardMaterial3D.new()
+	route_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	route_mat.albedo_color = Color(0.14, 0.88, 1.0, 0.86)
+	route_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	route_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	route_mat.no_depth_test = false
+	route_mat.render_priority = 3
+	route_line = MeshInstance3D.new()
+	route_line.name = "RouteLine"
+	route_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	route_line.extra_cull_margin = 120.0
+	route_line.material_override = route_mat
+	route_line.visible = false
+	add_child(route_line)
+
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.6
+	cm.bottom_radius = 1.6
+	cm.height = 110.0
+	cm.radial_segments = 12
+	cm.rings = 1
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.albedo_color = Color(1.0, 0.58, 0.16, 0.34)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bmat.no_depth_test = false
+	beacon = MeshInstance3D.new()
+	beacon.name = "DestBeacon"
+	beacon.mesh = cm
+	beacon.material_override = bmat
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.visible = false
+	add_child(beacon)
+
+func _clear_route_mesh() -> void:
+	if route_line != null:
+		route_line.mesh = null
+		route_line.visible = false
+
+func _build_route_mesh(pts: PackedVector2Array) -> void:
+	_clear_route_mesh()
+	if pts.size() < 2 or route_line == null:
+		return
+	var samples: Array = []
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var seg := a.distance_to(b)
+		if seg < 0.01:
+			continue
+		var n := maxi(1, int(ceil(seg / 9.0)))
+		for k in range(n):
+			samples.append(a.lerp(b, float(k) / float(n)))
+	samples.append(pts[pts.size() - 1])
+	if samples.size() < 2:
+		return
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var hw := 0.9
+	for i in range(samples.size() - 1):
+		var a2: Vector2 = samples[i]
+		var b2: Vector2 = samples[i + 1]
+		var d := b2 - a2
+		if d.length() < 0.01:
+			continue
+		var side := Vector2(-d.y, d.x).normalized() * hw
+		var p0 := Vector2(a2.x - side.x, a2.y - side.y)
+		var p1 := Vector2(a2.x + side.x, a2.y + side.y)
+		var p2 := Vector2(b2.x + side.x, b2.y + side.y)
+		var p3 := Vector2(b2.x - side.x, b2.y - side.y)
+		var v0 := Vector3(p0.x, map_data.ground_y(p0.x, p0.y) + 0.55, p0.y)
+		var v1 := Vector3(p1.x, map_data.ground_y(p1.x, p1.y) + 0.55, p1.y)
+		var v2 := Vector3(p2.x, map_data.ground_y(p2.x, p2.y) + 0.55, p2.y)
+		var v3 := Vector3(p3.x, map_data.ground_y(p3.x, p3.y) + 0.55, p3.y)
+		for tri in [[v0, v1, v2], [v0, v2, v3]]:
+			for v in tri:
+				verts.append(v)
+				norms.append(Vector3.UP)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	route_line.mesh = mesh
+	route_line.visible = true
+
+# ------------------------------------------------------------------ navigation
+func _dest_pos_by_name(nm: String) -> Vector2:
+	for d in dest_specs:
+		if str(d["name"]) == nm:
+			return d["pos"]
+	return Vector2.INF
+
+func start_navigation(dest_idx: int = -1) -> void:
+	if dest_idx < 0 and hud != null:
+		dest_idx = hud.dest_index
+	if dest_idx < 0 or dest_idx >= dest_specs.size():
+		return
+	var d: Dictionary = dest_specs[dest_idx]
+	var to_pos: Vector2 = d["pos"]
+	var from_pos := Vector2(walker.position.x, walker.position.z)
+	var path := navigation.find_path(from_pos, to_pos, 520.0)
+	if path.is_empty():
+		stop_navigation()
+		hud.show_message("រកផ្លូវមិនបាន · No road route found", 3.5)
+		return
+	active_dest = to_pos
+	active_dest_name = str(d.get("name", ""))
+	_arrived = false
+	route_points = PackedVector2Array()
+	route_points.append(from_pos)
+	for p in path:
+		route_points.append(p)
+	if route_points[route_points.size() - 1].distance_to(to_pos) > 2.0:
+		route_points.append(to_pos)
+	_build_route_mesh(route_points)
+	if beacon != null:
+		beacon.position = Vector3(to_pos.x, map_data.ground_y(to_pos.x, to_pos.y) + 55.0, to_pos.y)
+		beacon.visible = true
+	hud.show_message("ចាប់ផ្តើមដំណើរ · Route ready (%s)" % _fmt_dist(KNavigation.path_length(path)), 2.8)
+
+func stop_navigation() -> void:
+	active_dest = Vector2.INF
+	active_dest_name = ""
+	route_points = PackedVector2Array()
+	_clear_route_mesh()
+	if beacon != null:
+		beacon.visible = false
+
+func on_dest_changed() -> void:
+	stop_navigation()
+
+func _fmt_dist(m: float) -> String:
+	if m >= 1000.0:
+		return "%.1f km" % (m / 1000.0)
+	return "%d m" % int(round(m))
+
+# ------------------------------------------------------------------ per-frame
+func _process(delta: float) -> void:
+	if _smoke_running:
+		return
+	if walker == null or hud == null:
+		return
+	var t: KTouchControls = hud.touch
+	var mv := t.joy if t != null else Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		mv.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		mv.y += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		mv.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		mv.x += 1.0
+	mv = mv.limit_length(1.0)
+	var sprint := (t != null and t.sprint_held) or Input.is_key_pressed(KEY_SHIFT)
+	var cam_yaw := walker.yaw + cam_yaw_offset
+	walker.step_physics(delta, mv, sprint, cam_yaw)
+	if _look_index == -99:
+		var rate := 1.9 if walker.moving else 0.18
+		cam_yaw_offset = lerp_angle(cam_yaw_offset, 0.0, clampf(delta * rate, 0.0, 1.0))
+	_update_camera(delta)
+
+	if active_dest != Vector2.INF:
+		var wp := Vector2(walker.position.x, walker.position.z)
+		var dist := wp.distance_to(active_dest)
+		if dist < 28.0:
+			hud.set_dist_text("ដល់ហើយ! · Arrived")
+			if not _arrived:
+				_arrived = true
+				hud.show_message("ដល់ហើយ! Arrived: " + active_dest_name, 4.0)
+				route_points = PackedVector2Array()
+				_clear_route_mesh()
+				if beacon != null:
+					beacon.visible = false
+				active_dest = Vector2.INF
+		else:
+			hud.set_dist_text("ឆ្ពោះទៅ · ចម្ងាយ %s" % _fmt_dist(dist))
+	if beacon != null and beacon.visible:
+		var sc := 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) * 0.004)
+		beacon.scale = Vector3(sc, 1.0, sc)
+
+	_fps_timer += delta
+	_fps_frames += 1
+	if _fps_timer >= 2.0:
+		_fps = float(_fps_frames) / _fps_timer
+		_fps_timer = 0.0
+		_fps_frames = 0
+		if _fps < 22.0 and not _quality_low:
+			_set_quality(true)
+			hud.show_message("FPS ទាប · បានបញ្ចុះគុណភាព / Low FPS: quality reduced", 3.0)
+		elif _fps > 46.0 and _quality_low:
+			_set_quality(false)
+			hud.show_message("FPS ល្អ · បានបង្កើនគុណភាព / Quality restored", 2.5)
+
+	hud.update_hud(Vector2(walker.position.x, walker.position.z), walker.yaw, route_points, active_dest,
+		int(round(_fps)), _quality_text())
+
+func _update_camera(delta: float, snap: bool = false) -> void:
+	if walker == null or camera == null:
+		return
+	var focus := walker.position
+	var cy := walker.yaw + cam_yaw_offset
+	var cp := cos(cam_pitch)
+	var offset := Vector3(sin(cy) * cp, sin(cam_pitch), cos(cy) * cp) * cam_distance
+	var target := focus + offset + Vector3(0.0, 1.55, 0.0)
+	var gy := map_data.ground_y(target.x, target.z) + 0.5
+	if target.y < gy:
+		target.y = gy
+	if snap or camera.position.distance_squared_to(target) > 2500000.0:
+		camera.position = target
+	else:
+		camera.position = camera.position.lerp(target, 1.0 - exp(-delta * 7.0))
+	var look := focus + Vector3(0.0, 1.5, 0.0) + Vector3(-sin(cy), 0.0, -cos(cy)) * 1.6
+	camera.look_at(look, Vector3.UP)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _smoke_running:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if _look_index == -99:
+				_look_index = event.index
+				_look_last = event.position
+		elif event.index == _look_index:
+			_look_index = -99
+	elif event is InputEventScreenDrag:
+		if event.index == _look_index:
+			var d: Vector2 = event.position - _look_last
+			_look_last = event.position
+			cam_yaw_offset -= d.x * 0.006
+			cam_pitch = clampf(cam_pitch + d.y * 0.004, -0.05, 0.95)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if _look_index == -99:
+					_look_index = 0
+					_look_last = event.position
+			elif _look_index == 0:
+				_look_index = -99
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			cam_distance = clampf(cam_distance - 0.7, 4.2, 14.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			cam_distance = clampf(cam_distance + 0.7, 4.2, 14.0)
+	elif event is InputEventMouseMotion:
+		if _look_index == 0:
+			var d2: Vector2 = event.position - _look_last
+			_look_last = event.position
+			cam_yaw_offset -= d2.x * 0.006
+			cam_pitch = clampf(cam_pitch + d2.y * 0.004, -0.05, 0.95)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_T:
+				toggle_time()
+			KEY_Q:
+				toggle_quality()
+			KEY_R:
+				_reset_player()
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				_time_index = int(event.keycode - KEY_1) % TIME_PRESETS.size()
+				var p: Dictionary = TIME_PRESETS[_time_index]
+				set_time(float(p["hour"]))
+				hud.set_time_label(str(p["label"]))
+
+func _reset_player() -> void:
+	_setup_player_position_only()
+	stop_navigation()
+	hud.show_message("ត្រឡប់ទៅចំណុចចាប់ផ្តើម · Back to start", 2.2)
+
+func _setup_player_position_only() -> void:
+	var lx := -1790.0
+	var lz := 1588.0
+	for lm in landmarks:
+		if str(lm.get("name", "")) == START_LANDMARK:
+			lx = float(lm["x"])
+			lz = float(lm["z"])
+	var info := map_data.nearest_road_point(lx, lz, 90.0)
+	var pos := Vector2(lx, lz)
+	var dir := Vector2(0.0, -1.0)
+	if not info.is_empty():
+		pos = info["pos"]
+		dir = info["dir"]
+	walker.place_at(pos, atan2(-dir.x, -dir.y))
+	cam_yaw_offset = 0.0
+	_update_camera(1.0 / 60.0, true)
+
+# ------------------------------------------------------------------ smoke test (headless CI check)
+func _run_smoke_test() -> void:
+	var fails: Array = []
+	var notes: Array = []
+	var tree := get_tree()
+	tree.create_timer(30.0).timeout.connect(func() -> void:
+		print("SMOKE_TEST_TIMEOUT")
+		tree.quit(2))
+	# --- map data
+	_check(map_data.roads.size() > 5000, "roads count %d" % map_data.roads.size(), fails, notes)
+	_check(map_data.buildings.size() > 2500, "buildings count %d" % map_data.buildings.size(), fails, notes)
+	_check(map_data.grid_n == 193 and map_data.heights.size() == 193 * 193, "DEM grid %d" % map_data.grid_n, fails, notes)
+	_check(map_data.beaches.size() >= 30 and map_data.waters.size() >= 40, "beaches %d waters %d" % [map_data.beaches.size(), map_data.waters.size()], fails, notes)
+	var lions := Vector2(-1789.97, 1587.84)
+	var h_gl := map_data.ground_y(lions.x, lions.y)
+	_check(h_gl > 9.0 and h_gl < 18.0, "Golden Lions ground %.1f m" % h_gl, fails, notes)
+	var wat_leu := Vector2(-1855.0, -1083.0)
+	var h_wl := map_data.height_at(wat_leu.x, wat_leu.y)
+	_check(h_wl > 50.0, "Wat Leu hill height %.1f m" % h_wl, fails, notes)
+	_check(map_data.height_at(-13140.0, 2764.0) < 0.5, "sea point height %.2f" % map_data.height_at(-13140.0, 2764.0), fails, notes)
+	var sea_blocked := not map_data.can_walk(-13140.0, 2764.0)
+	_check(sea_blocked, "walker blocked in sea", fails, notes)
+	if map_data.buildings.size() > 0:
+		var b0: Dictionary = map_data.buildings[0]
+		_check(map_data.is_inside_building(b0["cx"], b0["cz"]), "building collision works", fails, notes)
+
+	# --- world nodes
+	_check(world.terrain_nodes.size() == 26, "terrain chunks %d" % world.terrain_nodes.size(), fails, notes)
+	_check(world.city_nodes.size() == 128, "city chunks %d" % world.city_nodes.size(), fails, notes)
+	_check(world.prop_nodes.size() >= 20, "prop multimeshes %d" % world.prop_nodes.size(), fails, notes)
+	var prop_total := 0
+	for pn in world.prop_nodes:
+		prop_total += (pn as MultiMeshInstance3D).multimesh.instance_count
+	_check(prop_total >= 1500, "prop instances %d" % prop_total, fails, notes)
+	_check(world.ocean != null and world.ocean_mat != null, "ocean plane + shader", fails, notes)
+	notes.append("props %d models, ocean mat shader=%s" % [prop_total, str(world.ocean_mat.shader != null)])
+
+	# --- landmarks + destinations
+	_check(landmark_builder.placed.size() == 31, "landmarks placed %d" % landmark_builder.placed.size(), fails, notes)
+	_check(dest_specs.size() == 29, "destinations %d" % dest_specs.size(), fails, notes)
+
+	# --- materials / shaders
+	_check(KMaterialLibrary.mats.size() >= 40, "library materials %d" % KMaterialLibrary.mats.size(), fails, notes)
+	_check(KMaterialLibrary.mats.get("terrain") is ShaderMaterial, "terrain shader material", fails, notes)
+	_check(KMaterialLibrary.mats.get("glass_tower") is ShaderMaterial, "glass tower shader material", fails, notes)
+	_check(KMaterialLibrary.mats.get("palm_leaf") is ShaderMaterial, "foliage shader material", fails, notes)
+	_check(KMaterialLibrary.mats.get("asphalt") is StandardMaterial3D, "asphalt material", fails, notes)
+	notes.append("unknown material names: " + str(KMaterialLibrary.unknown_names.keys()))
+
+	# --- navigation routes
+	_check(navigation.nodes.size() > 5000, "nav nodes %d" % navigation.nodes.size(), fails, notes)
+	_check(navigation.edge_count > 5000, "nav edges %d" % navigation.edge_count, fails, notes)
+	var from_pos := Vector2(walker.position.x, walker.position.z)
+	var route_names: Array = [
+		"Kbal Chhay Waterfall", "Ream National Park", "Sihanoukville International Airport",
+		"Otres Beach", "Wat Leu", "Phsar Leu Market", "Sihanoukville Railway Station",
+		"Sokha Beach", "Serendipity Beach", "Victory Hill", "Sihanoukville Autonomous Port",
+	]
+	var ok_routes := 0
+	var route_report: Array = []
+	for rn in route_names:
+		var to_pos := _dest_pos_by_name(str(rn))
+		if to_pos == Vector2.INF:
+			continue
+		var path := navigation.find_path(from_pos, to_pos, 520.0)
+		var plen := KNavigation.path_length(path)
+		var straight := from_pos.distance_to(to_pos)
+		var ok := path.size() >= 2 and plen >= straight * 0.85 and plen < 90000.0
+		if ok:
+			ok_routes += 1
+		route_report.append("%s: %s pts=%d len=%.0fm straight=%.0fm" % [str(rn), "OK" if ok else "FAIL", path.size(), plen, straight])
+	_check(ok_routes >= route_names.size() - 1, "routes reachable %d/%d" % [ok_routes, route_names.size()], fails, notes)
+	for rr in route_report:
+		notes.append("route " + str(rr))
+
+	# --- route visuals / navigation flow
+	var kc_idx := -1
+	for i in range(dest_specs.size()):
+		if str(dest_specs[i]["name"]) == "Kbal Chhay Waterfall":
+			kc_idx = i
+	if kc_idx >= 0:
+		start_navigation(kc_idx)
+		_check(active_dest != Vector2.INF and route_points.size() >= 2 and route_line != null and route_line.mesh != null,
+			"start_navigation builds route line", fails, notes)
+		_check(beacon != null and beacon.visible, "destination beacon visible", fails, notes)
+		stop_navigation()
+		_check(active_dest == Vector2.INF and route_points.size() == 0, "stop_navigation clears route", fails, notes)
+
+	# --- walker movement
+	walker.place_at(from_pos, walker.yaw)
+	var p_before := Vector2(walker.position.x, walker.position.z)
+	for i in range(45):
+		walker.step_physics(1.0 / 30.0, Vector2(0.0, -1.0), false, walker.yaw)
+	var p_after := Vector2(walker.position.x, walker.position.z)
+	var moved := p_before.distance_to(p_after)
+	_check(moved > 1.2, "walker moved %.2f m in 1.5 s" % moved, fails, notes)
+	_check(absf(walker.position.y - map_data.ground_y(walker.position.x, walker.position.z)) < 0.35, "walker follows terrain y=%.2f" % walker.position.y, fails, notes)
+	var limb_moved := false
+	for nm in ["LegL", "LegR", "ArmL", "ArmR"]:
+		if walker._limbs.has(nm):
+			var ln: Node3D = walker._limbs[nm]
+			if absf(ln.rotation.x) > 0.001:
+				limb_moved = true
+	_check(limb_moved, "walk animation drives limb nodes", fails, notes)
+	walker.place_at(p_before, walker.yaw)
+	_update_camera(1.0 / 30.0, true)
+
+	# --- camera
+	var cp := camera.position
+	_check(is_finite(cp.x) and is_finite(cp.y) and is_finite(cp.z), "camera position finite", fails, notes)
+	var cd := Vector2(cp.x, cp.z).distance_to(p_after)
+	_check(cd > 2.0 and cd < 20.0, "camera follow distance %.1f m" % cd, fails, notes)
+
+	# --- day / night
+	set_time(21.0)
+	_check(is_night(), "night mode active at 21:00", fails, notes)
+	set_time(15.5)
+	_check(not is_night(), "day mode active at 15:30", fails, notes)
+
+	# --- quality switching
+	_set_quality(true)
+	_check(world._city_range < 1300.0, "low quality culls city range %.0f" % world._city_range, fails, notes)
+	_set_quality(false)
+	_check(world._city_range > 1400.0, "high quality restores city range %.0f" % world._city_range, fails, notes)
+
+	# --- model resources loadable
+	for pth in ["res://assets/models/character/explorer.glb", "res://assets/models/landmarks/golden_lions.glb",
+			"res://assets/models/landmarks/airport.glb", "res://assets/models/props/palm_coconut_a.glb"]:
+		_check(ResourceLoader.exists(pth), "resource exists " + pth, fails, notes)
+
+	for n in notes:
+		print("SMOKE: " + str(n))
+	if fails.is_empty():
+		print("SMOKE_TEST_PASS")
+		get_tree().quit(0)
+	else:
+		for f in fails:
+			push_error("SMOKE_FAIL: " + str(f))
+			print("SMOKE_FAIL: " + str(f))
+		print("SMOKE_TEST_FAIL")
+		get_tree().quit(1)
+
+func _check(cond: bool, msg: String, fails: Array, notes: Array) -> void:
+	if cond:
+		notes.append("ok  " + msg)
+	else:
+		fails.append(msg)

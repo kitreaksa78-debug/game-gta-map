@@ -1,0 +1,19 @@
+{
+ "lat0": 10.625,
+ "lon0": 103.54,
+ "min_x": -15317.598474105447,
+ "max_x": 15317.598474105447,
+ "min_z": -14927.489999999976,
+ "max_z": 14927.489999999976,
+ "grid_n": 193,
+ "landmark_count": 31,
+ "stats": {
+  "roads": 5501,
+  "road_points": 36294,
+  "buildings": 2699,
+  "building_points": 13037,
+  "waters": 51,
+  "beaches": 37,
+  "landcover": 164
+ }
+}
