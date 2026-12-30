@@ -39,17 +39,40 @@ func _build_ocean() -> void:
 	ocean.extra_cull_margin = 16384.0
 	add_child(ocean)
 
-func _list_glbs(dir_path: String) -> Array:
+func _list_glbs(dir_path: String, manifest_key: String) -> Array:
 	var out: Array = []
+	# Exported builds read the chunk list from world_manifest.json (APK directory listing is
+	# not reliable); the editor / dev run falls back to scanning the folder.
+	var manifest := _load_manifest()
+	if manifest.has(manifest_key):
+		for f in manifest[manifest_key]:
+			var nm := str(f)
+			if nm.ends_with(".glb"):
+				out.append(nm)
+		out.sort()
+		return out
 	for f in ResourceLoader.list_directory(dir_path):
 		if f.ends_with(".glb"):
 			out.append(f)
 	out.sort()
 	return out
 
+var _manifest_cache: Dictionary = {}
+
+func _load_manifest() -> Dictionary:
+	if not _manifest_cache.is_empty():
+		return _manifest_cache
+	var path := "res://assets/map/world_manifest.json"
+	if not FileAccess.file_exists(path):
+		return _manifest_cache
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		_manifest_cache = parsed
+	return _manifest_cache
+
 func _build_terrain() -> void:
 	var dir_path := "res://assets/models/world"
-	for f in _list_glbs(dir_path):
+	for f in _list_glbs(dir_path, "terrain"):
 		var node := KModelLib.instantiate(dir_path + "/" + f, true)
 		if node == null:
 			continue
@@ -61,7 +84,7 @@ func _build_terrain() -> void:
 
 func _build_city() -> void:
 	var dir_path := "res://assets/models/city"
-	for f in _list_glbs(dir_path):
+	for f in _list_glbs(dir_path, "city"):
 		var node := KModelLib.instantiate(dir_path + "/" + f, true)
 		if node == null:
 			continue

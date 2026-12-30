@@ -51,7 +51,7 @@ func _ready() -> void:
 	map_data = KMapData.new()
 	if not map_data.load_file("res://assets/map/kampong_som.bin"):
 		push_error("Failed to load res://assets/map/kampong_som.bin")
-		get_tree().quit(1)
+		_show_fatal_error("រកឯកសារផែនទីមិនឃើញ · Map data missing\nres://assets/map/kampong_som.bin")
 		return
 	var lm_text := FileAccess.get_file_as_string("res://assets/map/landmarks.json")
 	var parsed = JSON.parse_string(lm_text)
@@ -98,6 +98,24 @@ func _ready() -> void:
 	if "--smoke-test" in args:
 		_smoke_running = true
 		_run_smoke_test.call_deferred()
+
+func _show_fatal_error(text: String) -> void:
+	# Keep the app open with a readable message instead of closing silently.
+	var layer := CanvasLayer.new()
+	layer.name = "FatalError"
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.06, 0.1, 1.0)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6, 1.0))
+	layer.add_child(lbl)
 
 # ------------------------------------------------------------------ environment
 func _setup_environment() -> void:

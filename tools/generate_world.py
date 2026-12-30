@@ -30,6 +30,7 @@ LM_JSON = ROOT / "assets/map/landmarks.json"
 WORLD_DIR = ROOT / "assets/models/world"
 CITY_DIR = ROOT / "assets/models/city"
 PROPS_JSON = ROOT / "assets/map/props.json"
+MANIFEST_JSON = ROOT / "assets/map/world_manifest.json"
 TEX_DIR = ROOT / "assets/textures"
 
 CITY_CELL = 2000.0
@@ -1189,10 +1190,21 @@ def build_props():
     return total
 
 
+def write_manifest():
+    # Explicit chunk list for exported builds (directory listing is not reliable inside an APK).
+    out = {
+        "terrain": sorted(p.name for p in WORLD_DIR.glob("*.glb")),
+        "city": sorted(p.name for p in CITY_DIR.glob("*.glb")),
+    }
+    MANIFEST_JSON.write_text(json.dumps(out, indent=0), encoding="utf-8")
+    print(f"[manifest] {len(out['terrain'])} terrain, {len(out['city'])} city chunks")
+
+
 def main():
     build_terrain()
     build_chunks()
     build_props()
+    write_manifest()
 
 
 if __name__ == "__main__":
