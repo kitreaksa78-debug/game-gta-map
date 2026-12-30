@@ -57,63 +57,63 @@ func setup(main_node: Node3D, md: KMapData, dests: Array) -> void:
 	var th := Theme.new()
 	if _font != null:
 		th.default_font = _font
-	th.default_font_size = 16
+	th.default_font_size = 14
 	_root.theme = th
 	add_child(_root)
 
 	# ---------------- title panel (top-left)
-	var title_panel := _make_panel(Color(0.03, 0.06, 0.10, 0.72))
+	var title_panel := _make_panel(Color(0.03, 0.06, 0.10, 0.50))
 	title_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	title_panel.offset_left = 16
-	title_panel.offset_top = 14
-	title_panel.offset_right = 16 + 432
-	title_panel.offset_bottom = 14 + 100
+	title_panel.offset_left = 14
+	title_panel.offset_top = 12
+	title_panel.offset_right = 14 + 318
+	title_panel.offset_bottom = 12 + 70
 	_root.add_child(title_panel)
 	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 1)
+	tv.add_theme_constant_override("separation", 0)
 	title_panel.add_child(tv)
-	_lbl_title_km = _make_label("កំពង់សោម · ដើរកម្សាន្ត", 23, Color(1.0, 0.86, 0.45, 1.0))
+	_lbl_title_km = _make_label("កំពង់សោម · ដើរកម្សាន្ត", 19, Color(1.0, 0.86, 0.45, 1.0))
 	tv.add_child(_lbl_title_km)
-	_lbl_title_en = _make_label("KAMPONG SOM EXPLORER · REAL MAP", 13, Color(0.86, 0.92, 0.98, 0.92))
+	_lbl_title_en = _make_label("KAMPONG SOM EXPLORER · REAL MAP", 10, Color(0.86, 0.92, 0.98, 0.9))
 	tv.add_child(_lbl_title_en)
-	_lbl_info = _make_label("FPS -- · គុណភាព ខ្ពស់", 12, Color(0.75, 0.85, 0.9, 0.85))
+	_lbl_info = _make_label("FPS -- · គុណភាព ខ្ពស់", 10, Color(0.75, 0.85, 0.9, 0.85))
 	tv.add_child(_lbl_info)
 
 	# ---------------- destination panel (top-left, below title)
-	var dest_panel := _make_panel(Color(0.03, 0.06, 0.10, 0.74))
+	var dest_panel := _make_panel(Color(0.03, 0.06, 0.10, 0.52))
 	dest_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	dest_panel.offset_left = 16
-	dest_panel.offset_top = 120
-	dest_panel.offset_right = 16 + 432
-	dest_panel.offset_bottom = 120 + 184
+	dest_panel.offset_left = 14
+	dest_panel.offset_top = 88
+	dest_panel.offset_right = 14 + 344
+	dest_panel.offset_bottom = 88 + 150
 	_root.add_child(dest_panel)
 	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 4)
+	dv.add_theme_constant_override("separation", 2)
 	dest_panel.add_child(dv)
-	var head := _make_label("គោលដៅ · DESTINATION", 12, Color(0.62, 0.78, 0.88, 0.9))
+	var head := _make_label("គោលដៅ · DESTINATION", 10, Color(0.62, 0.78, 0.88, 0.9))
 	dv.add_child(head)
-	_lbl_dest = _make_label("...", 22, Color(1.0, 0.98, 0.92, 1.0))
+	_lbl_dest = _make_label("...", 18, Color(1.0, 0.98, 0.92, 1.0))
 	_lbl_dest.clip_text = true
 	dv.add_child(_lbl_dest)
-	_lbl_dest_en = _make_label("...", 13, Color(0.82, 0.88, 0.94, 0.85))
+	_lbl_dest_en = _make_label("...", 11, Color(0.82, 0.88, 0.94, 0.85))
 	_lbl_dest_en.clip_text = true
 	dv.add_child(_lbl_dest_en)
-	_lbl_dist = _make_label("ចុច ធ្វើដំណើរ ដើម្បីរកផ្លូវ · Press GO for route", 14, Color(0.45, 0.92, 1.0, 0.95))
+	_lbl_dist = _make_label("ចុច ធ្វើដំណើរ ដើម្បីរកផ្លូវ · Press GO for route", 12, Color(0.45, 0.92, 1.0, 0.95))
 	_lbl_dist.clip_text = true
 	dv.add_child(_lbl_dist)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 5)
 	dv.add_child(row)
-	_btn_prev = _make_button("◀", Color(0.2, 0.3, 0.42, 0.9), 48)
+	_btn_prev = _make_button("◀", Color(0.2, 0.3, 0.42, 0.88), 38, 36)
 	_btn_prev.tooltip_text = "មុន / Prev"
 	row.add_child(_btn_prev)
-	_btn_next = _make_button("▶", Color(0.2, 0.3, 0.42, 0.9), 48)
+	_btn_next = _make_button("▶", Color(0.2, 0.3, 0.42, 0.88), 38, 36)
 	_btn_next.tooltip_text = "បន្ទាប់ / Next"
 	row.add_child(_btn_next)
-	_btn_go = _make_button("ធ្វើដំណើរ · GO", Color(0.1, 0.58, 0.36, 0.95), 150)
+	_btn_go = _make_button("ធ្វើដំណើរ · GO", Color(0.1, 0.58, 0.36, 0.95), 136, 36)
 	_btn_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_btn_go)
-	_btn_stop = _make_button("ឈប់ · STOP", Color(0.68, 0.22, 0.16, 0.92), 120)
+	_btn_stop = _make_button("ឈប់ · STOP", Color(0.68, 0.22, 0.16, 0.92), 104, 36)
 	_btn_stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_btn_stop)
 	_btn_prev.pressed.connect(_on_prev)
@@ -125,28 +125,28 @@ func setup(main_node: Node3D, md: KMapData, dests: Array) -> void:
 	minimap = KMinimap.new()
 	minimap.name = "Minimap"
 	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	minimap.offset_left = -16 - 200
-	minimap.offset_right = -16
-	minimap.offset_top = 14
-	minimap.offset_bottom = 14 + 200
+	minimap.offset_left = -14 - 164
+	minimap.offset_right = -14
+	minimap.offset_top = 12
+	minimap.offset_bottom = 12 + 164
 	_root.add_child(minimap)
 	if map_data != null:
 		minimap.setup(map_data)
 
-	var rp := _make_panel(Color(0.03, 0.06, 0.10, 0.72))
+	var rp := _make_panel(Color(0.03, 0.06, 0.10, 0.50))
 	rp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	rp.offset_left = -16 - 400
-	rp.offset_right = -16
-	rp.offset_top = 222
-	rp.offset_bottom = 222 + 52
+	rp.offset_left = -14 - 336
+	rp.offset_right = -14
+	rp.offset_top = 186
+	rp.offset_bottom = 186 + 42
 	_root.add_child(rp)
 	var rh := HBoxContainer.new()
-	rh.add_theme_constant_override("separation", 6)
+	rh.add_theme_constant_override("separation", 5)
 	rp.add_child(rh)
-	_btn_time = _make_button("ម៉ោង · 15:30", Color(0.24, 0.34, 0.5, 0.92), 130)
+	_btn_time = _make_button("ម៉ោង · 15:30", Color(0.24, 0.34, 0.5, 0.90), 110, 34)
 	_btn_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rh.add_child(_btn_time)
-	_btn_quality = _make_button("គុណភាព · ខ្ពស់ High", Color(0.24, 0.34, 0.5, 0.92), 180)
+	_btn_quality = _make_button("គុណភាព · ខ្ពស់ High", Color(0.24, 0.34, 0.5, 0.90), 150, 34)
 	_btn_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rh.add_child(_btn_quality)
 	_btn_time.pressed.connect(_on_time)
@@ -178,12 +178,12 @@ func _make_panel(bg: Color) -> PanelContainer:
 	pc.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	sb.border_color = Color(1.0, 0.84, 0.45, 0.3)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 11
+	sb.content_margin_right = 11
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
+	sb.border_color = Color(1.0, 0.84, 0.45, 0.28)
 	sb.set_border_width_all(1)
 	pc.add_theme_stylebox_override("panel", sb)
 	return pc
@@ -199,12 +199,12 @@ func _make_label(text: String, fsize: int, col: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-func _make_button(text: String, bg: Color, min_w: float = 44.0, min_h: float = 46.0) -> Button:
+func _make_button(text: String, bg: Color, min_w: float = 38.0, min_h: float = 36.0) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(min_w, min_h)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 14)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.set_corner_radius_all(12)

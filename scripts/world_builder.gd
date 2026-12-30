@@ -3,6 +3,8 @@ extends Node3D
 ## Builds the environment: DEM terrain chunks, 128 city GLB chunks (roads + buildings +
 ## overlays), scattered prop MultiMeshes, and the shader ocean around the coast.
 
+const PROP_CELL := 1600.0
+
 var map_data: KMapData
 var ocean: MeshInstance3D
 var ocean_mat: ShaderMaterial
@@ -102,22 +104,32 @@ func _build_props() -> void:
 	if not (parsed is Dictionary):
 		return
 	var models: Array = parsed.get("models", [])
-	var groups: Array = []
-	groups.resize(models.size())
-	for i in range(models.size()):
-		groups[i] = []
+	# Group instances by (model, 1.6 km cell). Each MultiMesh node is placed at its cell centre
+	# so distance culling (visibility_range) works per region; the instances themselves keep
+	# their world position relative to that centre.
+	var cells: Dictionary = {}
 	for inst in parsed.get("instances", []):
 		var mi := int(inst[0])
-		if mi >= 0 and mi < groups.size():
-			groups[mi].append(inst)
-	for mi in range(models.size()):
-		var list: Array = groups[mi]
-		if list.is_empty():
+		if mi < 0 or mi >= models.size():
 			continue
-		var mname: String = str(models[mi])
+		var cx := int(floor(float(inst[1]) / PROP_CELL))
+		var cz := int(floor(float(inst[3]) / PROP_CELL))
+		var key := "%d:%d:%d" % [mi, cx, cz]
+		if not cells.has(key):
+			cells[key] = {"mi": mi, "cx": cx, "cz": cz, "list": []}
+		(cells[key]["list"] as Array).append(inst)
+	var keys := cells.keys()
+	keys.sort()
+	for key in keys:
+		var g: Dictionary = cells[key]
+		var list: Array = g["list"]
+		var mname: String = str(models[int(g["mi"])])
 		var mesh := KModelLib.prop_mesh("res://assets/models/props/%s.glb" % mname)
 		if mesh == null:
 			continue
+		var cxi := int(g["cx"])
+		var czi := int(g["cz"])
+		var origin := Vector3((float(cxi) + 0.5) * PROP_CELL, 0.0, (float(czi) + 0.5) * PROP_CELL)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = false
@@ -132,12 +144,13 @@ func _build_props() -> void:
 			var yaw := float(it[4])
 			var sc := float(it[5])
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc))
-			mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y, z)))
+			mm.set_instance_transform(i, Transform3D(basis, Vector3(x - origin.x, y, z - origin.z)))
 		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "P_" + mname
+		mmi.name = "P_%s_%d_%d" % [mname, cxi, czi]
+		mmi.position = origin
 		mmi.multimesh = mm
 		mmi.visibility_range_end = _prop_range
-		mmi.visibility_range_end_margin = 110.0
+		mmi.visibility_range_end_margin = 130.0
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mmi)
 		prop_nodes.append(mmi)
@@ -150,8 +163,18 @@ func set_quality(low: bool) -> void:
 	for n in prop_nodes:
 		var gi := n as GeometryInstance3D
 		gi.visibility_range_end = _prop_range
-		gi.visibility_range_end_margin = 100.0
+		gi.visibility_range_end_margin = 130.0
 
 func set_night(v: float) -> void:
 	if ocean_mat != null:
 		ocean_mat.set_shader_parameter("night", v)
+
+func set_env(night: float, sunset: float, sun_dir: Vector3, sun_color: Color, sky_top: Color, sky_horizon: Color) -> void:
+	if ocean_mat == null:
+		return
+	ocean_mat.set_shader_parameter("night", night)
+	ocean_mat.set_shader_parameter("sunset", sunset)
+	ocean_mat.set_shader_parameter("sun_dir", sun_dir)
+	ocean_mat.set_shader_parameter("sun_color", sun_color)
+	ocean_mat.set_shader_parameter("sky_top", sky_top)
+	ocean_mat.set_shader_parameter("sky_horizon", sky_horizon)

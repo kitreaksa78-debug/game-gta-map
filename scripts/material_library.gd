@@ -72,7 +72,8 @@ static func build() -> void:
 	# ---------------- terrain + ocean + glass shaders
 	mats["terrain"] = _shader_mat("res://shaders/terrain.gdshader", {
 		"sand_tex": tex("sand"), "grass_tex": tex("grass"), "rock_tex": tex("rock"),
-		"forest_tex": tex("forest_floor"), "sand_nrm": tex("sand_normal"),
+		"forest_tex": tex("forest_floor"), "noise_tex": tex("water_noise"),
+		"sand_nrm": tex("sand_normal"),
 		"grass_nrm": tex("grass_normal"), "rock_nrm": tex("rock_normal"),
 	})
 	mats["glass_tower"] = _shader_mat("res://shaders/glass_tower.gdshader", {
@@ -106,6 +107,15 @@ static func build() -> void:
 	for k in textured:
 		var d: Array = textured[k]
 		mats[k] = _std({"tex": d[0], "normal": d[1], "rough": d[2], "metal": d[3], "nscale": d[4]})
+	# tone the brightest wall textures down a little so sunlight does not wash them out
+	for k in ["facade_residential", "facade_shophouse", "facade_hotel", "facade_industrial"]:
+		(mats[k] as StandardMaterial3D).albedo_color = Color(0.78, 0.75, 0.70, 1.0)
+	(mats["shopfront"] as StandardMaterial3D).albedo_color = Color(0.88, 0.85, 0.80, 1.0)
+	(mats["sand"] as StandardMaterial3D).albedo_color = Color(1.05, 1.0, 0.93, 1.0)
+	(mats["sand"] as StandardMaterial3D).roughness = 0.94
+	(mats["sidewalk"] as StandardMaterial3D).albedo_color = Color(0.76, 0.75, 0.72, 1.0)
+	(mats["lc_concrete"] as StandardMaterial3D).albedo_color = Color(0.76, 0.75, 0.72, 1.0)
+	(mats["concrete"] as StandardMaterial3D).albedo_color = Color(0.84, 0.83, 0.80, 1.0)
 	mats["lc_pitch"] = _std({"tex": "grass", "normal": "grass_normal", "rough": 0.9, "color": Color(0.82, 1.0, 0.74, 1.0)})
 
 	# road paint + painted metal (flat colours, vertex colour still applies)
@@ -167,12 +177,18 @@ static func get_material(name: String, orig: Material = null) -> Material:
 	mats[name] = m
 	return m
 
-static func set_night(v: float) -> void:
+static func set_env(night: float, sunset: float, sun_dir: Vector3, sun_color: Color, sky_top: Color, sky_horizon: Color) -> void:
 	for k in mats:
 		var m: Material = mats[k]
 		if m is ShaderMaterial:
 			var sm := m as ShaderMaterial
-			if sm.shader != null:
-				var p := sm.shader.resource_path
-				if p.ends_with("glass_tower.gdshader") or p.ends_with("ocean.gdshader"):
-					sm.set_shader_parameter("night", v)
+			if sm.shader != null and sm.shader.resource_path.ends_with("glass_tower.gdshader"):
+				sm.set_shader_parameter("night", night)
+				sm.set_shader_parameter("sunset", sunset)
+				sm.set_shader_parameter("sun_dir", sun_dir)
+				sm.set_shader_parameter("sun_color", sun_color)
+				sm.set_shader_parameter("sky_top", sky_top)
+				sm.set_shader_parameter("sky_horizon", sky_horizon)
+
+static func set_night(v: float) -> void:
+	set_env(v, 0.0, Vector3(0.32, 0.72, 0.55), Color(1.0, 0.88, 0.72), Color(0.07, 0.27, 0.66), Color(0.78, 0.87, 0.95))

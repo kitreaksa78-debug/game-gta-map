@@ -25,10 +25,10 @@ func _layout() -> void:
 	var s := size
 	if s.x <= 1.0 or s.y <= 1.0:
 		return
-	_joy_radius = clampf(minf(s.x, s.y) * 0.135, 62.0, 104.0)
-	_joy_center = Vector2(_joy_radius + 36.0, s.y - _joy_radius - 38.0)
-	_sprint_radius = clampf(minf(s.x, s.y) * 0.088, 44.0, 70.0)
-	_sprint_center = Vector2(s.x - _sprint_radius - 38.0, s.y - _sprint_radius - 42.0)
+	_joy_radius = clampf(minf(s.x, s.y) * 0.115, 54.0, 88.0)
+	_joy_center = Vector2(_joy_radius + 30.0, s.y - _joy_radius - 32.0)
+	_sprint_radius = clampf(minf(s.x, s.y) * 0.076, 40.0, 60.0)
+	_sprint_center = Vector2(s.x - _sprint_radius - 32.0, s.y - _sprint_radius - 34.0)
 	queue_redraw()
 
 func reset() -> void:
@@ -96,13 +96,13 @@ func _update_joy(p: Vector2) -> void:
 
 func _draw() -> void:
 	# joystick base + knob
-	draw_circle(_joy_center, _joy_radius, Color(0.04, 0.08, 0.12, 0.34))
-	draw_arc(_joy_center, _joy_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.42), 2.0, true)
-	draw_circle(_joy_center + _joy_knob, _joy_radius * 0.42, Color(0.98, 0.78, 0.24, 0.72 if _joy_index == -99 else 0.9))
-	draw_arc(_joy_center + _joy_knob, _joy_radius * 0.42, 0.0, TAU, 32, Color(1, 1, 1, 0.65), 2.0, true)
+	draw_circle(_joy_center, _joy_radius, Color(0.04, 0.08, 0.12, 0.26))
+	draw_arc(_joy_center, _joy_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.38), 2.0, true)
+	draw_circle(_joy_center + _joy_knob, _joy_radius * 0.40, Color(0.98, 0.78, 0.24, 0.62 if _joy_index == -99 else 0.88))
+	draw_arc(_joy_center + _joy_knob, _joy_radius * 0.40, 0.0, TAU, 32, Color(1, 1, 1, 0.6), 2.0, true)
 	# sprint button
 	var col := Color(0.12, 0.62, 0.36, 0.82) if _sprint_index != -99 else Color(0.12, 0.55, 0.34, 0.55)
 	draw_circle(_sprint_center, _sprint_radius, col)
 	draw_arc(_sprint_center, _sprint_radius, 0.0, TAU, 36, Color(1, 1, 1, 0.6), 2.5, true)
 	if _font != null:
-		draw_string(_font, _sprint_center + Vector2(-_sprint_radius, 8.0), "រត់", HORIZONTAL_ALIGNMENT_CENTER, _sprint_radius * 2.0, 24, Color(1, 1, 1, 0.95))
+		draw_string(_font, _sprint_center + Vector2(-_sprint_radius, 7.0), "រត់", HORIZONTAL_ALIGNMENT_CENTER, _sprint_radius * 2.0, 20, Color(1, 1, 1, 0.95))

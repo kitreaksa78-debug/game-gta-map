@@ -178,14 +178,14 @@ def make_golden_lions(double=True):
         mb.sphere("fabric_red" if k % 2 == 0 else "fabric_yellow", (math.cos(a) * 5.65, 0.72, math.sin(a) * 5.65),
                   0.32, segs=8, rings=5, color=(0.82, 0.24, 0.2) if k % 2 == 0 else (0.94, 0.78, 0.25), yscale=0.7)
     # central shared pedestal
-    mb.box("marble", (0, top + 0.85, 0), (2.6, 1.7, 3.4), color=(0.82, 0.78, 0.7))
-    mb.box("sandstone", (0, top + 0.12, 0), (3.4, 0.35, 4.2), color=(0.7, 0.62, 0.48))
-    mb.box("marble", (0, top + 1.78, 0), (3.0, 0.18, 3.8), color=(0.86, 0.82, 0.74))
+    mb.box("marble", (0, top + 0.85, 0), (3.6, 1.7, 4.6), color=(0.82, 0.78, 0.7))
+    mb.box("sandstone", (0, top + 0.12, 0), (4.4, 0.35, 5.4), color=(0.7, 0.62, 0.48))
+    mb.box("marble", (0, top + 1.78, 0), (4.0, 0.18, 5.0), color=(0.86, 0.82, 0.74))
     if double:
-        build_lion(mb, -1.15, top, 0.0, yaw=-math.pi / 2, scale=1.12, pedestal_h=0.15, pedestal_w=1.5)
-        build_lion(mb, 1.15, top, 0.0, yaw=math.pi / 2, scale=1.12, pedestal_h=0.15, pedestal_w=1.5)
+        build_lion(mb, -1.55, top, 0.0, yaw=-math.pi / 2, scale=1.5, pedestal_h=0.15, pedestal_w=1.9)
+        build_lion(mb, 1.55, top, 0.0, yaw=math.pi / 2, scale=1.5, pedestal_h=0.15, pedestal_w=1.9)
         # golden ball between them (Khmer lion ball motif)
-        mb.sphere("gold", (0, top + 0.55, 0.0), 0.42, segs=14, rings=8, color=(1.0, 0.8, 0.32))
+        mb.sphere("gold", (0, top + 0.72, 0.0), 0.6, segs=14, rings=8, color=(1.0, 0.8, 0.32))
     else:
         build_lion(mb, 0.0, top, 0.0, yaw=0.0, scale=1.35, pedestal_h=0.3, pedestal_w=2.0)
         mb.sphere("gold", (0, top + 0.42, -0.6), 0.38, segs=14, rings=8, color=(1.0, 0.8, 0.32))

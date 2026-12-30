@@ -120,8 +120,11 @@ def build_backpack() -> dict:
     # straps over shoulders
     for sx in (-0.12, 0.12):
         mb.box("wood_dark", (sx, 0.46, 0.02), (0.05, 0.36, 0.32), color=(0.24, 0.18, 0.12))
-    # rolled mat on top
-    mb.cylinder("fabric_blue", (-0.2, 0.55, 0.17), 0.06, 0.06, 0.4, segs=8, color=(0.16, 0.38, 0.62))
+    # rolled sleeping mat strapped across the top of the pack (horizontal along X)
+    with mb.at(0.0, 0.585, 0.17, roll=math.pi / 2):
+        mb.cylinder("fabric_yellow", (0, -0.22, 0), 0.062, 0.062, 0.44, segs=10, color=(0.86, 0.56, 0.24))
+        mb.cylinder("wood_dark", (0, 0.17, 0), 0.052, 0.052, 0.03, segs=10, color=(0.3, 0.22, 0.16))
+        mb.cylinder("wood_dark", (0, -0.17, 0), 0.052, 0.052, 0.03, segs=10, color=(0.3, 0.22, 0.16))
     return {"name": "Backpack", "surfaces": mb.surfaces, "translation": [0.0, 0.0, 0.0]}
 
 

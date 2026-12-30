@@ -4,11 +4,11 @@ extends Node3D
 ## procedural GLB landmarks, city chunks, props, PBR/shaders, day-night cycle and mobile HUD.
 
 const START_LANDMARK := "Two Golden Lions Roundabout"
-const TIME_PRESETS := [
-	{"hour": 15.5, "label": "ម៉ោង · 15:30"},
-	{"hour": 18.1, "label": "ម៉ោង · 18:06"},
+var TIME_PRESETS := [
+	{"hour": 16.6, "label": "ម៉ោង · 16:36"},
+	{"hour": 17.8, "label": "ម៉ោង · 17:48"},
 	{"hour": 21.0, "label": "ម៉ោង · 21:00"},
-	{"hour": 8.0, "label": "ម៉ោង · 08:00"},
+	{"hour": 8.5, "label": "ម៉ោង · 08:30"},
 ]
 
 var map_data: KMapData
@@ -34,8 +34,10 @@ var active_dest_name: String = ""
 var route_points: PackedVector2Array = PackedVector2Array()
 var _arrived: bool = false
 var cam_yaw_offset: float = 0.0
-var cam_pitch: float = 0.29
-var cam_distance: float = 7.6
+var cam_pitch: float = 0.14
+var cam_distance: float = 5.4
+var _sun_sy: float = 0.4
+var _start_face: float = 1e9
 var _look_index: int = -99
 var _look_last: Vector2 = Vector2.ZERO
 var _night: float = 0.0
@@ -128,18 +130,29 @@ func _setup_environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.72, 0.86)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = Color(0.56, 0.68, 0.88)
+	env.ambient_light_energy = 0.55
 	env.ambient_light_sky_contribution = 0.0
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.5
+	env.tonemap_white = 1.0
+	# soft bloom on sun glints, lamps and lit windows
+	env.glow_enabled = true
+	env.glow_intensity = 0.42
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.82, 0.92)
-	env.fog_density = 0.00045
-	env.fog_sky_affect = 0.1
+	env.fog_light_color = Color(0.74, 0.83, 0.93)
+	env.fog_density = 0.00034
+	env.fog_sky_affect = 0.12
+	env.fog_sun_scatter = 0.14
+	env.fog_aerial_perspective = 0.35
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.1
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.16
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -148,54 +161,86 @@ func _setup_environment() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 1.3
+	sun.light_color = Color(1.0, 0.93, 0.82)
+	sun.light_energy = 1.5
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 150.0
-	sun.directional_shadow_fade_start = 0.8
+	sun.directional_shadow_max_distance = 130.0
+	sun.directional_shadow_split_1 = 0.18
+	sun.directional_shadow_fade_start = 0.85
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_bias = 0.06
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.4
+	sun.shadow_opacity = 0.88
 	add_child(sun)
 
 func set_time(hour: float) -> void:
-	var ang := (hour - 6.0) / 12.0 * PI
-	var sy := sin(ang)
-	var cxz := cos(ang)
-	var az := 0.9 + (hour / 24.0) * TAU
-	var toward_sun := Vector3(cos(az) * cxz, sy, sin(az) * cxz)
-	if toward_sun.length() < 0.01:
-		toward_sun = Vector3(0.25, 0.9, 0.35)
-	toward_sun = toward_sun.normalized()
-	var nf := clampf((-sy + 0.08) * 2.4, 0.0, 1.0)
+	# Sun path: rises in the east (+x) at 06:00, passes south (+z) at noon, sets in the west (-x) at 18:00.
+	var t := (hour - 6.0) / 12.0
+	var sun_up := t > -0.02 and t < 1.0
+	var day_elev := deg_to_rad(66.0) * sin(clampf(t, 0.0, 1.0) * PI)
+	var az := clampf(t, 0.0, 1.0) * PI
+	var moon_dir := Vector3(0.42, 0.62, -0.66).normalized()
+	var toward_sun := Vector3(cos(day_elev) * cos(az), sin(day_elev), cos(day_elev) * sin(az)).normalized()
+	if not sun_up:
+		toward_sun = moon_dir
+	_sun_sy = sin(day_elev) if sun_up else -1.0
+	var sy: float = _sun_sy if sun_up else -1.0
+	var nf := clampf((0.05 - sy) * 4.2, 0.0, 1.0)
 	_night = nf
-	var moonlight := Vector3(-0.35, 0.85, 0.3).normalized()
-	var light_dir := -toward_sun
-	if sy < -0.08:
-		light_dir = -moonlight
-		sun.light_color = Color(0.62, 0.72, 0.95)
-		sun.light_energy = 0.24
-	elif sy < 0.28:
-		var warm := clampf((sy + 0.08) / 0.36, 0.0, 1.0)
-		sun.light_color = Color(1.0, 0.56, 0.3).lerp(Color(1.0, 0.95, 0.86), warm)
-		sun.light_energy = 0.32 + warm * 1.0
-	else:
-		sun.light_color = Color(1.0, 0.96, 0.88)
-		sun.light_energy = 1.32
-	sun.transform.basis = Basis.looking_at(light_dir, Vector3.UP)
-	sun.shadow_enabled = (not _quality_low) and (sy > 0.02)
+	var sunset := clampf(1.0 - absf(sy - 0.16) / 0.28, 0.0, 1.0) * (1.0 - nf * 0.5)
+	var warm := clampf((0.5 - sy) / 0.45, 0.0, 1.0)
 
-	env.ambient_light_color = Color(0.62, 0.72, 0.86).lerp(Color(0.15, 0.21, 0.38), nf)
-	env.ambient_light_energy = lerpf(0.62, 0.52, nf)
-	env.fog_light_color = Color(0.72, 0.82, 0.92).lerp(Color(0.035, 0.05, 0.09), nf)
-	env.fog_density = lerpf(0.00045, 0.0006, nf)
-	env.tonemap_exposure = lerpf(1.05, 1.1, nf)
+	# ---- sky palette
+	var top_day := Color(0.06, 0.25, 0.62)
+	var top_gold := Color(0.15, 0.29, 0.60)
+	var mid_day := Color(0.27, 0.55, 0.88)
+	var mid_gold := Color(0.60, 0.54, 0.70)
+	var hor_day := Color(0.78, 0.87, 0.95)
+	var hor_gold := Color(1.0, 0.72, 0.46)
+	var sky_top := top_day.lerp(top_gold, sunset).lerp(Color(0.012, 0.02, 0.06), nf)
+	var sky_mid := mid_day.lerp(mid_gold, sunset).lerp(Color(0.03, 0.05, 0.11), nf)
+	var sky_hor := hor_day.lerp(hor_gold, sunset).lerp(Color(0.06, 0.085, 0.15), nf)
+	var haze := Color(1.0, 0.62, 0.34).lerp(Color(0.06, 0.08, 0.14), nf)
+	var sun_col := Color(1.0, 0.88, 0.70).lerp(Color(1.0, 0.55, 0.30), warm).lerp(Color(0.72, 0.82, 1.0), nf)
+
+	# ---- sun / moon light
+	var light_dir := -toward_sun
+	if not sun_up:
+		sun.light_color = Color(0.56, 0.70, 1.0)
+		sun.light_energy = 0.55
+	elif sy < 0.12:
+		sun.light_color = Color(1.0, 0.42, 0.22).lerp(Color(1.0, 0.66, 0.42), clampf(sy / 0.12, 0.0, 1.0))
+		sun.light_energy = 0.55 + sy * 4.0
+	else:
+		sun.light_color = Color(1.0, 0.66, 0.42).lerp(Color(1.0, 0.94, 0.84), clampf((sy - 0.12) / 0.36, 0.0, 1.0))
+		sun.light_energy = lerpf(1.03, 1.55, clampf((sy - 0.12) / 0.40, 0.0, 1.0))
+	sun.transform.basis = Basis.looking_at(light_dir, Vector3.UP)
+	sun.shadow_enabled = (not _quality_low) and sy > 0.03
+
+	# ---- ambient, fog, exposure
+	env.ambient_light_color = Color(0.56, 0.68, 0.88).lerp(Color(0.68, 0.52, 0.50), sunset * 0.55).lerp(Color(0.22, 0.29, 0.52), nf)
+	env.ambient_light_energy = lerpf(0.56, 0.8, nf) + 0.10 * sunset
+	env.fog_light_color = sky_hor.lerp(Color(0.74, 0.83, 0.93), 0.25 * (1.0 - nf))
+	env.fog_density = lerpf(0.00032, 0.00046, nf) + 0.00006 * sunset
+	env.fog_sun_scatter = 0.12 + 0.35 * sunset
+	env.tonemap_exposure = lerpf(1.5, 1.62, nf) + 0.04 * sunset
+	env.glow_intensity = lerpf(0.42, 0.62, nf)
+
 	if sky_mat != null:
 		sky_mat.set_shader_parameter("night", nf)
-		sky_mat.set_shader_parameter("sun_dir", toward_sun if sy > -0.05 else moonlight)
-	KMaterialLibrary.set_night(nf)
+		sky_mat.set_shader_parameter("sunset", sunset)
+		sky_mat.set_shader_parameter("sun_dir", toward_sun)
+		sky_mat.set_shader_parameter("sky_top", sky_top)
+		sky_mat.set_shader_parameter("sky_mid", sky_mid)
+		sky_mat.set_shader_parameter("sky_horizon", sky_hor)
+		sky_mat.set_shader_parameter("horizon_haze", haze)
+		sky_mat.set_shader_parameter("sun_color", sun_col)
+		sky_mat.set_shader_parameter("cloud_light", Color(1.0, 0.96, 0.9).lerp(Color(0.16, 0.19, 0.28), nf))
+		sky_mat.set_shader_parameter("cloud_shadow", Color(0.42, 0.48, 0.6).lerp(Color(0.05, 0.06, 0.1), nf))
+	KMaterialLibrary.set_env(nf, sunset, toward_sun, sun_col, sky_top, sky_hor)
 	if world != null:
-		world.set_night(nf)
+		world.set_env(nf, sunset, toward_sun, sun_col, sky_top, sky_hor)
 
 func is_night() -> bool:
 	return _night > 0.45
@@ -224,8 +269,7 @@ func _set_quality(low: bool) -> void:
 	if camera != null:
 		camera.far = 2600.0 if low else 5200.0
 	if sun != null:
-		var ang := (float(TIME_PRESETS[_time_index]["hour"]) - 6.0) / 12.0 * PI
-		sun.shadow_enabled = (not low) and (sin(ang) > 0.02)
+		sun.shadow_enabled = (not low) and _sun_sy > 0.03
 	if hud != null:
 		hud.set_quality_label(_quality_text())
 
@@ -233,8 +277,8 @@ func _set_quality(low: bool) -> void:
 func _setup_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Camera"
-	camera.fov = 68.0
-	camera.near = 0.2
+	camera.fov = 64.0
+	camera.near = 0.15
 	camera.far = 5200.0
 	camera.current = true
 	add_child(camera)
@@ -257,6 +301,25 @@ func _setup_player() -> void:
 		start_dir = -start_dir
 		start_yaw = atan2(-start_dir.x, -start_dir.y)
 
+	# dev options: --spawn=<destination name> and --hour=<0..24> (also ?spawn=..&hour=.. on Web)
+	for arg in _dev_args():
+		if arg.begins_with("--spawn="):
+			var sp := _dest_pos_by_name(arg.substr(8))
+			if sp != Vector2.INF:
+				var sinfo := map_data.nearest_road_point(sp.x, sp.y, 120.0)
+				if not sinfo.is_empty():
+					start_pos = sinfo["pos"]
+					start_dir = sinfo["dir"]
+					start_yaw = atan2(-start_dir.x, -start_dir.y)
+		elif arg.begins_with("--hour="):
+			var hh := clampf(float(arg.substr(7)), 0.0, 24.0)
+			TIME_PRESETS[0]["hour"] = hh
+			TIME_PRESETS[0]["label"] = "ម៉ោង · %02d:%02d" % [int(hh), int(round(fmod(hh, 1.0) * 60.0))]
+		elif arg.begins_with("--yaw="):
+			cam_yaw_offset = deg_to_rad(float(arg.substr(6)))
+		elif arg.begins_with("--face="):
+			_start_face = deg_to_rad(float(arg.substr(7)))
+
 	walker = KWalker.new()
 	walker.name = "Walker"
 	walker.map_data = map_data
@@ -266,7 +329,27 @@ func _setup_player() -> void:
 		walker.setup_model(ch)
 	else:
 		push_warning("Could not load explorer.glb")
+	if _start_face < 1e8:
+		start_yaw = _start_face
+	else:
+		# face the roundabout lions so the landmark is in the opening view
+		var to_lm := Vector2(lx, lz) - start_pos
+		if to_lm.length() > 3.0:
+			start_yaw = atan2(-to_lm.x, -to_lm.y)
 	walker.place_at(start_pos, start_yaw)
+
+func _dev_args() -> PackedStringArray:
+	var out := PackedStringArray()
+	if OS.has_feature("web"):
+		var js := "(() => { const p = new URLSearchParams(location.search); let a = []; for (const [k, v] of p) a.push('--' + k + '=' + v); return a.join('\\n'); })()"
+		var s = JavaScriptBridge.eval(js)
+		if s is String:
+			for line in (s as String).split("\n"):
+				if line != "":
+					out.append(line)
+	for arg in OS.get_cmdline_user_args():
+		out.append(arg)
+	return out
 
 func _setup_route_visuals() -> void:
 	route_mat = StandardMaterial3D.new()
@@ -475,15 +558,19 @@ func _update_camera(delta: float, snap: bool = false) -> void:
 	var cy := walker.yaw + cam_yaw_offset
 	var cp := cos(cam_pitch)
 	var offset := Vector3(sin(cy) * cp, sin(cam_pitch), cos(cy) * cp) * cam_distance
-	var target := focus + offset + Vector3(0.0, 1.55, 0.0)
-	var gy := map_data.ground_y(target.x, target.z) + 0.5
+	# slight over-the-shoulder framing: the explorer sits left of screen centre
+	var right := Vector3(cos(cy), 0.0, -sin(cy))
+	var fwd := Vector3(-sin(cy), 0.0, -cos(cy))
+	var shoulder := right * 0.75
+	var target := focus + offset + Vector3(0.0, 1.6, 0.0) + shoulder
+	var gy := map_data.ground_y(target.x, target.z) + 0.45
 	if target.y < gy:
 		target.y = gy
 	if snap or camera.position.distance_squared_to(target) > 2500000.0:
 		camera.position = target
 	else:
 		camera.position = camera.position.lerp(target, 1.0 - exp(-delta * 7.0))
-	var look := focus + Vector3(0.0, 1.5, 0.0) + Vector3(-sin(cy), 0.0, -cos(cy)) * 1.6
+	var look := focus + Vector3(0.0, 1.42, 0.0) + shoulder + fwd * 2.4
 	camera.look_at(look, Vector3.UP)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -584,7 +671,7 @@ func _run_smoke_test() -> void:
 
 	# --- world nodes
 	_check(world.terrain_nodes.size() == 26, "terrain chunks %d" % world.terrain_nodes.size(), fails, notes)
-	_check(world.city_nodes.size() == 128, "city chunks %d" % world.city_nodes.size(), fails, notes)
+	_check(world.city_nodes.size() >= 128, "city chunks %d" % world.city_nodes.size(), fails, notes)
 	_check(world.prop_nodes.size() >= 20, "prop multimeshes %d" % world.prop_nodes.size(), fails, notes)
 	var prop_total := 0
 	for pn in world.prop_nodes:

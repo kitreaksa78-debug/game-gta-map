@@ -729,6 +729,53 @@ def build_chunks():
         t = 0.95 + 0.08 * rnd()
         if drape_polygon(chunks, "sand", b["pts"], 0.14, col=(t, t * 0.99, t * 0.96), uv_tile=7.0, seg_len=48.0):
             nb += 1
+    # high-resolution sand strip: clip each beach polygon to 24 m cells and drape it on the terrain
+    # so wide beaches stay sandy instead of being hidden by the coarse DEM mesh
+    nsand = 0
+    cell = 24.0
+    for b in MAP["beaches"]:
+        try:
+            poly = Polygon([(float(x), float(z)) for x, z in b["pts"]]).buffer(0).buffer(18.0, join_style=2)
+        except Exception:
+            continue
+        if poly.is_empty:
+            continue
+        polys = list(poly.geoms) if poly.geom_type == "MultiPolygon" else [poly]
+        for p in polys:
+            minx, minz, maxx, maxz = p.bounds
+            gx = math.floor(minx / cell) * cell
+            while gx < maxx:
+                gz = math.floor(minz / cell) * cell
+                while gz < maxz:
+                    cbox = box(gx, gz, gx + cell, gz + cell)
+                    if p.intersects(cbox):
+                        piece = p.intersection(cbox)
+                        geoms = list(piece.geoms) if piece.geom_type in ("MultiPolygon", "GeometryCollection") else [piece]
+                        for g2 in geoms:
+                            if g2.geom_type != "Polygon" or g2.area < 3.0:
+                                continue
+                            ring = [(float(x), float(z)) for x, z in list(g2.exterior.coords)[:-1]]
+                            if len(ring) < 3:
+                                continue
+                            tris = earclip(ring)
+                            if not tris:
+                                continue
+                            cx = sum(q[0] for q in ring) / len(ring)
+                            cz = sum(q[1] for q in ring) / len(ring)
+                            surf = get_surf(chunks, chunk_for(cx, cz), "sand")
+                            t = 0.95 + 0.07 * h01("sand%d_%d" % (int(gx), int(gz)), 4)
+                            colr = (t, t * 0.99, t * 0.96)
+                            for (i0, i1, i2) in tris:
+                                q0, q1, q2 = ring[i0], ring[i1], ring[i2]
+                                p0 = (q0[0], max(height_at(q0[0], q0[1]), 0.62) + 0.24, q0[1])
+                                p1 = (q1[0], max(height_at(q1[0], q1[1]), 0.62) + 0.24, q1[1])
+                                p2 = (q2[0], max(height_at(q2[0], q2[1]), 0.62) + 0.24, q2[1])
+                                add_tri_up(surf, p0, p1, p2,
+                                           uv=[(q0[0] / 7.0, q0[1] / 7.0), (q1[0] / 7.0, q1[1] / 7.0), (q2[0] / 7.0, q2[1] / 7.0)], color=colr)
+                            nsand += 1
+                    gz += cell
+                gx += cell
+    print(f"[world] sand strip cells: {nsand}")
     # inland waters
     nw = 0
     for w in MAP["waters"]:
@@ -851,54 +898,73 @@ def build_props():
                 except Exception:
                     pass
 
-    # ---------------- beaches: umbrellas, loungers, huts, palms, surfboards, benches
-    cap_u, cap_l, cap_hut, cap_surf, cap_bpalm = 120, 105, 9, 14, 85
+    # ---------------- beaches: umbrellas, loungers, huts, palms, surfboards
+    # Every beach polygon gets its own budget; candidate spots are shuffled so furniture is
+    # spread along the whole beach instead of clustering at one corner.
     n_u = n_l = n_hut = n_surf = n_bpalm = 0
-    for poly in beach_shapes:
+    for bi, poly in enumerate(beach_shapes):
+        area = abs(poly.area)
+        b_palm = int(min(16, max(3, area / 8000.0)))
+        b_u = int(min(46, max(6, area / 2600.0)))
+        b_hut = 1 if area > 15000.0 else 0
+        b_surf = 2 if area > 9000.0 else 0
+        pbuf = poly.buffer(10.0, join_style=2)
+        brng = np.random.default_rng(20261230 + bi * 131 + 7)
+        cands = []
         minx, minz, maxx, maxz = poly.bounds
-        step = 21.0
         gx = minx
         while gx <= maxx:
             gz = minz
             while gz <= maxz:
-                px = gx + float(rng.uniform(-3, 3))
-                pz = gz + float(rng.uniform(-3, 3))
-                if poly.contains(Point(px, pz)):
+                px = gx + float(brng.uniform(-3, 3))
+                pz = gz + float(brng.uniform(-3, 3))
+                if pbuf.contains(Point(px, pz)):
                     h = height_at(px, pz)
                     if 0.9 < h < 9.0 and not inside_building(px, pz) and road_clear(px, pz, 2.0):
-                        r = rng.random()
-                        if r < 0.20 and n_bpalm < cap_bpalm:
-                            m = "palm_coconut_a" if rng.random() < 0.45 else ("palm_coconut_b" if rng.random() < 0.7 else "palm_coconut_c")
-                            add(m, px, pz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.85, 1.15)))
-                            n_bpalm += 1
-                        elif r < 0.52 and n_u < cap_u:
-                            yo = float(rng.uniform(0, 6.28))
-                            add("beach_umbrella" if rng.random() < 0.62 else "beach_umbrella_blue", px, pz, yo, 1.0)
-                            n_u += 1
-                            if n_l < cap_l:
-                                lx = px + math.cos(yo) * 1.7
-                                lz = pz + math.sin(yo) * 1.7
-                                add("sun_lounger", lx, lz, yo + 1.57, 1.0)
-                                if rng.random() < 0.6 and n_l < cap_l:
-                                    add("sun_lounger", lx + 1.1, lz + 0.2, yo + 1.57, 1.0)
-                                    n_l += 1
-                                n_l += 1
-                        elif r < 0.545 and n_hut < cap_hut:
-                            add("beach_hut", px, pz, float(rng.uniform(0, 6.28)), 1.0)
-                            n_hut += 1
-                        elif r < 0.575 and n_surf < cap_surf:
-                            add("surfboard", px, pz, float(rng.uniform(0, 6.28)), 1.0)
-                            n_surf += 1
-                        elif r < 0.61:
-                            pass
-                gz += step
-            gx += step
+                        cands.append((px, pz))
+                gz += 15.0
+            gx += 15.0
+        if not cands:
+            continue
+        order = brng.permutation(len(cands))
+        used = []
+        total = b_palm + b_u + b_hut + b_surf
+        for oi in order:
+            if len(used) >= total:
+                break
+            px, pz = cands[int(oi)]
+            if any((px - ux) ** 2 + (pz - uz) ** 2 < 64.0 for ux, uz in used):
+                continue
+            used.append((px, pz))
+            k = len(used) - 1
+            if k < b_palm:
+                m = ["palm_coconut_a", "palm_coconut_b", "palm_coconut_c"][k % 3]
+                add(m, px, pz, float(brng.uniform(0, 6.28)), float(brng.uniform(0.85, 1.12)))
+                n_bpalm += 1
+            elif k < b_palm + b_u:
+                yo = float(brng.uniform(0, 6.28))
+                add("beach_umbrella" if brng.random() < 0.62 else "beach_umbrella_blue", px, pz, yo, 1.0)
+                lx = px + math.cos(yo) * 1.7
+                lz = pz + math.sin(yo) * 1.7
+                add("sun_lounger", lx, lz, yo + 1.57, 1.0)
+                if brng.random() < 0.62:
+                    add("sun_lounger", lx + 1.1, lz + 0.2, yo + 1.57, 1.0)
+                    n_l += 2
+                else:
+                    n_l += 1
+                n_u += 1
+            elif k < b_palm + b_u + b_hut:
+                add("beach_hut", px, pz, float(brng.uniform(0, 6.28)), 1.0)
+                n_hut += 1
+            else:
+                add("surfboard", px, pz, float(brng.uniform(0, 6.28)), 1.0)
+                n_surf += 1
     print(f"[props] beach props: umbrellas {n_u}, loungers {n_l}, huts {n_hut}, surfboards {n_surf}, palms {n_bpalm}")
 
     # ---------------- palm / tropical trees along roads
     n_road_palm = n_road_tree = 0
-    for attempt in range(4200):
-        if n_road_palm >= 380 and n_road_tree >= 120:
+    for attempt in range(6200):
+        if n_road_palm >= 720 and n_road_tree >= 170:
             break
         rd = MAP["roads"][int(rng.integers(0, len(MAP["roads"])))]
         cls = int(rd["cls"])
@@ -920,11 +986,11 @@ def build_props():
         qx, qz = px + nx * off, pz + nz * off
         if not free(qx, qz, 2.2, 0.8):
             continue
-        if rng.random() < 0.72 and n_road_palm < 380:
+        if rng.random() < 0.74 and n_road_palm < 720:
             m = ["palm_coconut_a", "palm_coconut_b", "palm_coconut_c"][int(rng.integers(0, 3))]
             add(m, qx, qz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.85, 1.18)))
             n_road_palm += 1
-        elif n_road_tree < 120:
+        elif n_road_tree < 170:
             m = ["tree_tropical_a", "tree_tropical_b", "tree_tropical_c"][int(rng.integers(0, 3))]
             add(m, qx, qz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.85, 1.15)))
             n_road_tree += 1
@@ -932,7 +998,7 @@ def build_props():
 
     # ---------------- parks / forest / grass scatter
     n_trees = n_bush = n_banana = n_fern = n_palm_park = n_sala = 0
-    target_trees, target_bush, target_banana, target_fern, target_palm_park = 260, 170, 35, 60, 90
+    target_trees, target_bush, target_banana, target_fern, target_palm_park = 520, 280, 70, 110, 190
     for kind, poly in park_shapes:
         minx, minz, maxx, maxz = poly.bounds
         if (maxx - minx) > 3200 or (maxz - minz) > 3200:
@@ -1173,6 +1239,78 @@ def build_props():
             add("mangrove", x, z, float(rng.uniform(0, 6.28)), float(rng.uniform(0.8, 1.2)))
             n_mangrove += 1
     print(f"[props] mangroves: {n_mangrove}")
+
+    # ---------------- coastal greenery behind the main beaches (fills the strip between road and sand)
+    n_coast = 0
+    for lname in ("Ochheuteal Beach", "Serendipity Beach", "Sokha Beach", "Otres Beach",
+                  "Independence Beach", "Hawaii Beach", "Victory Beach", "Otres 2 Beach"):
+        lm = next((l for l in landmarks if l["name"] == lname), None)
+        if lm is None:
+            continue
+        placed_p = placed_t = 0
+        for _ in range(500):
+            if placed_p >= 18 and placed_t >= 10:
+                break
+            a = float(rng.uniform(0, 6.28))
+            r = float(rng.uniform(35, 190))
+            px = lm["x"] + math.cos(a) * r
+            pz = lm["z"] + math.sin(a) * r
+            if not free(px, pz, 3.0, 1.0):
+                continue
+            if height_at(px, pz) > 12.0:
+                continue
+            if placed_p < 18:
+                add(["palm_coconut_a", "palm_coconut_b", "palm_coconut_c"][placed_p % 3], px, pz,
+                    float(rng.uniform(0, 6.28)), float(rng.uniform(0.85, 1.2)))
+                placed_p += 1
+                n_coast += 1
+            elif placed_t < 10:
+                add(["tree_tropical_a", "tree_tropical_b", "tree_tropical_c"][placed_t % 3], px, pz,
+                    float(rng.uniform(0, 6.28)), float(rng.uniform(0.85, 1.15)))
+                placed_t += 1
+                n_coast += 1
+    print(f"[props] coastal greenery: {n_coast}")
+
+    # ---------------- hero palms around landmark plazas (roundabout, monument, downtown, hill)
+    n_hero = 0
+    for lname, radius, count in (("Two Golden Lions Roundabout", 31.0, 20), ("Cambodia-Vietnam Friendship Monument", 27.0, 10),
+                                 ("Downtown Sihanoukville", 23.0, 8), ("Victory Hill", 26.0, 8)):
+        lm = next((l for l in landmarks if l["name"] == lname), None)
+        if lm is None:
+            continue
+        for k in range(count):
+            a = k / float(count) * 6.2832 + h01(lname + str(k), 3)
+            r = radius + 4.0 * h01(lname + str(k), 5)
+            px = lm["x"] + math.cos(a) * r
+            pz = lm["z"] + math.sin(a) * r
+            if free(px, pz, 2.6, 0.75):
+                m = ["palm_coconut_a", "palm_coconut_b", "palm_coconut_c"][k % 3]
+                add(m, px, pz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.95, 1.25)))
+                n_hero += 1
+    print(f"[props] hero plaza palms: {n_hero}")
+
+    # ---------------- lush Golden Lions roundabout island: palm ring + flowering bushes
+    n_island = 0
+    lm_rb = next((l for l in landmarks if l["name"] == "Two Golden Lions Roundabout"), None)
+    if lm_rb is not None:
+        for k in range(11):
+            a = k / 11.0 * 6.2832 + 0.23
+            r = 10.9 + 1.3 * h01("rbpalm" + str(k), 2)
+            px = lm_rb["x"] + math.cos(a) * r
+            pz = lm_rb["z"] + math.sin(a) * r
+            if height_at(px, pz) > 0.6 and not inside_building(px, pz):
+                m = ["palm_coconut_a", "palm_coconut_b", "palm_coconut_c"][k % 3]
+                add(m, px, pz, a + 1.2 + float(rng.uniform(-0.4, 0.4)), float(rng.uniform(0.74, 0.94)))
+                n_island += 1
+        for k in range(16):
+            a = k / 16.0 * 6.2832 + 0.31
+            r = 11.6 + 0.9 * h01("rbbush" + str(k), 2)
+            px = lm_rb["x"] + math.cos(a) * r
+            pz = lm_rb["z"] + math.sin(a) * r
+            if height_at(px, pz) > 0.6 and not inside_building(px, pz):
+                add(["bush_a", "bush_b", "fern_cluster"][k % 3], px, pz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.7, 1.0)))
+                n_island += 1
+    print(f"[props] roundabout island plants: {n_island}")
 
     # ---------------- write props.json
     models = sorted(instances.keys())

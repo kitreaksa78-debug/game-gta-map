@@ -23,13 +23,13 @@ Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville
 | ប៊ូតុង **រត់** ខាងស្ដាំ = រត់លឿន | Shift = រត់លឿន |
 | អូសម្រាមដៃលើអេក្រង់ = បង្វិល/ងាកមើលកាមេរ៉ា | អូសកណ្ដុរឆ្វេង = មើលជុំវិញ · Wheel = Zoom |
 | ◀ ▶ = ប្ដូរគោលដៅ · **ធ្វើដំណើរ GO** = រកផ្លូវ · **ឈប់ STOP** | ដូចគ្នា + T = ប្ដូរម៉ោង · Q = គុណភាព · R = ត្រឡប់ចំណុចចាប់ផ្ដើម · 1–4 = ម៉ោង |
-| **ម៉ោង** = 15:30 / 18:06 / 21:00 / 08:00 · **គុណភាព** = ខ្ពស់/ទាប | ដូចគ្នា |
+| **ម៉ោង** = 16:36 / 17:48 / 21:00 / 08:30 · **គុណភាព** = ខ្ពស់/ទាប | ដូចគ្នា |
 
 ពេលចុច GO ហ្គេមគូរផ្លូវពណ៌ខៀវតាមផ្លូវពិត ដាក់បង្គោលពន្លឺនៅគោលដៅ និងបង្ហាញចម្ងាយលើ HUD និង
 minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេមបញ្ចុះគុណភាពស្វ័យប្រវត្តិ (បិទស្រមោល បន្ថយចម្ងាយមើល)។
 
 ## ទាញ APK សម្រាប់ទូរស័ព្ទ Android · Install the Android APK
-**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (57 MB, arm64-v8a, Android 7.0+, landscape)
+**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (58 MB, arm64-v8a, Android 7.0+, landscape)
 - ទាញយកលើទូរស័ព្ទ realme ដោយបើក link នេះ៖
   `https://github.com/kitreaksa78-debug/game-gta-map/raw/main/build/KampongSomExplorer.apk`
 - បន្ទាប់មកបើក File Manager → Downloads → ចុចលើ `KampongSomExplorer.apk` → **Install**។
@@ -38,8 +38,21 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.1 (versionCode 2); signature schemes v2 + v3។
-- ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (128 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+- Package `com.kitreaksa.kampongsom`, version 1.0.2 (versionCode 3); signature schemes v2 + v3។
+- ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.2 · What's new in 1.0.2 (visual upgrade)
+- **រូបរាងស្រស់ស្អាតជាងមុន**: មេឃថ្ងៃ/ថ្ងៃលិច/យប់ថ្មី (ពពកមានពន្លឺ និងស្រមោល, ផ្កាយ, ព្រះចន្ទ),
+  ទឹកសមុទ្រឆ្លុះមេឃ + ពន្លឺព្រះអាទិត្យរលើក, បង្អួចអគារខ្ពស់ឆ្លុះមេឃ, bloom ពន្លឺចាំង,
+  ACES tone mapping, ពន្លឺព្រះអាទិត្យល្អប្រសើរ, រុក្ខជាតិខ្យល់តាម shader ដដែល។
+- **ដើមឈើ/ផ្កា/ឆ័ត្រឆ្នេរ/ទូកលេចឡើងពិតប្រាកដ**: ជួសជុល MultiMesh props (1,731 → 3,526 instances)
+  ដែលពីមុនត្រូវបានលាក់ដោយ distance culling; បែងចែកជា cell 1.6 គ.ម ដើម្បី cull ត្រឹមត្រូវ។
+- **ដើមដូងព័ទ្ធជុំវិញរង្វង់មូលតោពីរ**, ដើមឈើតាមឆ្នេរសំខាន់ៗ ៨ ឆ្នេរ, ឆ័ត្រ/គ្រែអាចារ្យ ៣០៥/៤៨៤,
+  តោមាសធំជាងមុន, ខ្សាច់ឆ្នេរលម្អិតតាមដី (24 ម cell)។
+- **កាមេរ៉ា/HUD**: កាមេរ៉ាជិតជាងមុនបន្តិច, HUD តូច និងស្អាតជាងមុន, vignette ស្រាល។
+- **ពេលលេងលើកដំបូង** អ្នកលេងប្រឈមមុខនឹងតោមាសពីរនៅរង្វង់មូល។
+- **មិនបានសាកលើទូរស័ព្ទពិត**: រូបភាពត្រូវបានពិនិត្យដោយ render ហ្គេមជា WebGL (software) ១២៨០×៧២០
+  និង smoke test headless ប៉ុណ្ណោះ; FPS លើ realme មិនទាន់វាស់បាន។
 
 ### សាង APK ឡើងវិញ · Re-export APK
 ```bash
@@ -75,17 +88,20 @@ godot --headless --path . --export-release "Android" build/KampongSomExplorer.ap
   31 landmark។
 - **GLB ទាំងអស់បង្កើតដោយ Python** (គ្មាន AI image generation, គ្មាន texture បញ្ចូលក្នុង GLB):
   - `assets/models/world/` — 26 terrain chunks (34.5k tris, ពណ៌ vertex weight សម្រាប់ shader)
-  - `assets/models/city/` — 128 chunks (2,000 ម): ផ្លូវ asphalt + markings + sidewalk,
+  - `assets/models/city/` — 129 chunks (2,000 ម): ផ្លូវ asphalt + markings + sidewalk,
     អគារ 2,699 (facade/roof តាម style ពិត + បន្ទប់ទឹក/antenna លើដំបូង), ឆ្នេរ/ស្រះ/ទីលាន
   - `assets/models/landmarks/` — 19 ម៉ូដែល (31 ទីតាំង): តោពីរ, តោមួយ, ក្បាលនាគ, វត្ត, ផ្សារ,
     ស្ថានីយរថភ្លើង, ព្រលានយន្តហោះ, កំពង់ផែ, សណ្ឋាគារ, រមណីយដ្ឋាន, ទឹកធ្លាក់, ឆ្នេរ, ច្រកចូលទីក្រុង…
   - `assets/models/props/` — 32 ម៉ូដែល (ដើមឈើ/ដូង/ចេក/កោះ, ឆ័ត្រឆ្នេរ, គ្រែ, ទូក, ចង្កៀងផ្លូវ, តូបលក់ដូរ…)
   - `assets/models/character/explorer.glb` — តួអង្គមានឆ្អឹង (Torso/Head/ArmL/ArmR/LegL/LegR/Backpack)
     ដើរ/រត់មានចលនាដៃជើង
-  - `assets/map/props.json` — 1,731 prop instances ដាក់តាមឆ្នេរ/ផ្លូវ/សួន/សមុទ្រ (MultiMesh)។
+  - `assets/map/props.json` — 3,526 prop instances ដាក់តាមឆ្នេរ/ផ្លូវ/សួន/សមុទ្រ (MultiMesh ជា cell 1.6 គ.ម)។
 - **រូបភាព**: 44 texture PNG procedural + normal maps (`assets/textures/`), 6 shaders:
-  sky (ថ្ងៃ/យប់ + ផ្កាយ), ocean (រលក/ពពុះឆ្នេរតាម coast mask), terrain (sand/grass/rock/forest blend),
-  glass tower (ភ្លឺពេលយប់), foliage (ស្លឹក alpha + ខ្យល់), vignette។
+  sky (មេឃថ្ងៃលិច/ថ្ងៃ/យប់ + ពពកមានពន្លឺ + ផ្កាយ/ព្រះចន្ទ), ocean (រលក/ឆ្លុះមេឃ/ពន្លឺព្រះអាទិត្យ/ពពុះឆ្នេរ),
+  terrain (sand/grass/rock/forest blend + macro noise), glass tower (ឆ្លុះមេឃ + បង្អួចភ្លឺពេលយប់),
+  foliage (ស្លឹក alpha + ខ្យល់), vignette។
+- **ជម្រើសសាកល្បង (dev)**: `--spawn=<ឈ្មោះគោលដៅ>` `--hour=<0..24>` `--face=<ដឺក្រេ>` `--yaw=<ដឺក្រេ>`
+  (លើ Web ប្រើ `?spawn=Sokha%20Beach&hour=17.6&face=135`)។
 - **ប្រព័ន្ធ**: A* លើក្រាហ្វ 28,172 nodes / 30,817 edges (ផ្លូវគ្រប់ class រួម footpath),
   walker ដើរតាមកម្ពស់ដី + ហាមសមុទ្រ/អគារ/ទឹក, កាមេរ៉ា 3rd person, minimap radar,
   HUD ខ្មែរ/អង់គ្លេស, ប៊ូតុងម៉ោង និងគុណភាព, auto low-FPS mode។

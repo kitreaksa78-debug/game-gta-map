@@ -154,11 +154,13 @@ def make_sand():
     S = 512
     ripple = noise_aniso(S, 0.35, 2.2, 121)
     yy, xx = np.mgrid[0:S, 0:S]
-    waves = 0.5 + 0.5 * np.sin((xx * 0.045 + ripple * 5.0) + yy * 0.012)
+    # soft wind ripples: low contrast so the beach does not show hard stripes at grazing angles
+    waves = 0.5 + 0.5 * np.sin((xx * 0.030 + ripple * 6.0) + yy * 0.008)
+    waves = waves * 0.5 + 0.5 * noise(S, 1.6, 125)
     fine = noise(S, 0.5, 122)
     coarse = noise(S, 2.4, 123)
-    base = lerp_color((196, 172, 130), (232, 214, 176), coarse * 0.55 + waves * 0.45)
-    base *= (0.9 + 0.22 * fine[..., None])
+    base = lerp_color((208, 184, 142), (240, 224, 186), coarse * 0.65 + waves * 0.35)
+    base *= (0.92 + 0.17 * fine[..., None])
     # shell specks
     specks = noise(S, 0.1, 124)
     base[specks > 0.78] = [240, 234, 220]
