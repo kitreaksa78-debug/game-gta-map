@@ -38,8 +38,20 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.5 (versionCode 6); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.6 (versionCode 7); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.6 · What's new in 1.0.6 (NPC pedestrians, weapons/items, shop fronts)
+- **NPC ដើរតាមផ្លូវ ៣៦ នាក់** — C++ ថ្មី `tools/cpp/ksm_npc.cpp` ជ្រើសផ្លូវពី road samples ពិត ២៣៧,៣៤៦ ចំណុច
+  ជិត hotspots ១៨ កន្លែង → `assets/map/npcs.json` (36 routes, 918 points)។ GDScript ថ្មី `scripts/npc_manager.gd`:
+  NPC (npc_a red, npc_b yellow, npc_c green — `tools/generate_npcs.py`) ដើរទៅ-មកលើផ្លូវ y តាមដីពិត,
+  ដៃជើងមានចលនា, បង្ហាញតែក្នុងរយៈ ៣០០ ម។
+- **ម៉ូដែលកាំភ្លើង/របស់របរ ដោយ C++ GLB builder** (`tools/cpp/ksm_objects.cpp`): `weapon_pistol` 232 tris,
+  `weapon_rifle` 372 tris, `item_ammo_box` 188 tris, `item_supply_crate` 472 tris — ដាក់ ១២ កន្លែងក្បែរផ្លូវ
+  (crate + កាំភ្លើងពីលើ + ប្រអប់ពង្រាក់) ជិត hotspots (របស់របរ គ្មានមុខងារបាញ់/បេសកកម្មនៅឡើយ)។
+- **លម្អិតដំបូរល/ហាង**: `shop_awning` 174 tris (សាច់ក្រណាត់ឆ្នូ ៗ + ដែកគ្រោង) និង `shop_sign` 180 tris
+  (បន្ទះឈ្មោះហាង) ដាក់លើជញ្ជាំងអគារទិសផ្លូវនៃ shop ២៤០ + sign ២៤០; `roof_ac_unit` 424 tris លើដំបូល ៧៧។
+  details.json សរុប ១២៦ → **៧២៩** វត្ថុ; props សរុប ៤,៣៤៦ → **៥,០៧៥** instances។
 
 ### អ្វីថ្មីក្នុង 1.0.5 · What's new in 1.0.5 (C++ builds roof objects and loads them into the map)
 - **C++ object builder ថ្មី `tools/cpp/ksm_objects.cpp`** (C++17, គ្មាន library ក្រៅ): សរសេរឯកសារ GLB ដោយខ្លួនឯង

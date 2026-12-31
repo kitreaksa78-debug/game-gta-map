@@ -7,3 +7,4 @@ build/*.idsig
 tools/build/
 tools/cpp/ksm_map
 tools/cpp/ksm_objects
+tools/cpp/ksm_npc

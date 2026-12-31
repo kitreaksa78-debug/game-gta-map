@@ -14,6 +14,7 @@ var TIME_PRESETS := [
 var map_data: KMapData
 var world: KWorldBuilder
 var landmark_builder: KLandmarkBuilder
+var npc_manager: KNpcManager
 var navigation: KNavigation
 var landmarks: Array = []
 var dest_specs: Array = []
@@ -79,6 +80,11 @@ func _ready() -> void:
 	landmark_builder.name = "Landmarks"
 	add_child(landmark_builder)
 	landmark_builder.build(map_data, landmarks)
+
+	npc_manager = KNpcManager.new()
+	npc_manager.name = "Npcs"
+	add_child(npc_manager)
+	npc_manager.build(map_data)
 
 	navigation = KNavigation.new()
 	navigation.build(map_data)
@@ -519,6 +525,8 @@ func _process(delta: float) -> void:
 	var sprint := (t != null and t.sprint_held) or Input.is_key_pressed(KEY_SHIFT)
 	var cam_yaw := walker.yaw + cam_yaw_offset
 	walker.step_physics(delta, mv, sprint, cam_yaw)
+	if npc_manager != null:
+		npc_manager.update(delta, walker.position)
 	if _look_index == -99:
 		var rate := 1.9 if walker.moving else 0.18
 		cam_yaw_offset = lerp_angle(cam_yaw_offset, 0.0, clampf(delta * rate, 0.0, 1.0))
@@ -691,6 +699,25 @@ func _run_smoke_test() -> void:
 	# --- landmarks + destinations
 	_check(landmark_builder.placed.size() == 31, "landmarks placed %d" % landmark_builder.placed.size(), fails, notes)
 	_check(dest_specs.size() == 29, "destinations %d" % dest_specs.size(), fails, notes)
+
+	# --- NPC pedestrians (C++ road-sample routes) + C++ detail models
+	_check(npc_manager != null and npc_manager.npcs.size() >= 24, "npc pedestrians %d" % (npc_manager.npcs.size() if npc_manager != null else 0), fails, notes)
+	if npc_manager != null and npc_manager.npcs.size() > 0:
+		npc_manager.update(0.5, walker.position)
+		var npc_finite := true
+		var npc_limb_ok := false
+		for rec in npc_manager.npcs:
+			var nn: Node3D = rec["node"]
+			if not is_finite(nn.position.x) or not is_finite(nn.position.y) or not is_finite(nn.position.z):
+				npc_finite = false
+			if (rec["limbs"] as Dictionary).size() >= 4:
+				npc_limb_ok = true
+		_check(npc_finite, "npc positions finite", fails, notes)
+		_check(npc_limb_ok, "npc limbs articulated", fails, notes)
+	for pth in ["res://assets/models/character/npc_a.glb", "res://assets/models/props/weapon_pistol.glb",
+			"res://assets/models/props/weapon_rifle.glb", "res://assets/models/props/shop_awning.glb",
+			"res://assets/models/props/shop_sign.glb", "res://assets/models/props/roof_ac_unit.glb"]:
+		_check(ResourceLoader.exists(pth), "resource exists " + pth, fails, notes)
 
 	# --- materials / shaders
 	_check(KMaterialLibrary.mats.size() >= 40, "library materials %d" % KMaterialLibrary.mats.size(), fails, notes)
