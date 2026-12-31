@@ -38,8 +38,19 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.4 (versionCode 5); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.5 (versionCode 6); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.5 · What's new in 1.0.5 (C++ builds roof objects and loads them into the map)
+- **C++ object builder ថ្មី `tools/cpp/ksm_objects.cpp`** (C++17, គ្មាន library ក្រៅ): សរសេរឯកសារ GLB ដោយខ្លួនឯង
+  (glTF 2.0 binary writer ក្នុង C++: positions, normals, UVs, vertex colours, materials) និងបង្កើតវត្ថុលើដំបូល
+  ៣ ម៉ូដែល: **roof_water_tank** (រង្វាស់ទឹកដែកអ៊ីណុក 556 tris), **roof_solar_heater** (ម៉ាស៊ីនកម្តៅទឹកព្រះអាទិត្យ 516 tris),
+  **roof_billboard** (បិទផ្សាយពាណិជ្ជកម្ម 420 tris) — សរុប 1,492 triangles។
+- **C++ អានផែនទីពិតដោយខ្លួនឯង** (`assets/map/kampong_som.bin` KSMAP001: DEM + footprint អគារ ២,៦៩៩)
+  ហើយដាក់វត្ថុទាំងនោះលើដំបូលរាបរបស់អគារពិត **១២៦ កន្លែង** (រង្វាស់ទឹក ៩១, កម្តៅទឹក ១៧, ប៊ីលបូដ ១៨)
+  → `assets/map/details.json`។ Godot load ដូច props.json (MultiMesh) → props សរុប ៤,៣៤៦ → **៤,៤៧២** instances។
+- **កំណត់**: នេះមិនមែន GTA V 100% ទេ — គ្មាន Google Street View/រូបថត Google (កម្មសិទ្ធិ), គ្មានឡានបើកបរ/ចរាចរណ៍/កាំភ្លើង/បេសកកម្ម;
+  វត្ថុលើដំបូលជា procedural ពី C++ មិនមែនថតពីទីតាំងពិតទេ។
 
 ### អ្វីថ្មីក្នុង 1.0.3 · What's new in 1.0.3 (Blender + C++ content pipeline, parked vehicles)
 - **យានជំនិះចំណតថ្មី ១១ ម៉ូដែល** គូរដោយ **Blender 4.2** (headless Python, `tools/blender/build_vehicles.py`):

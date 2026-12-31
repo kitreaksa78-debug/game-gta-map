@@ -97,33 +97,17 @@ func _build_city() -> void:
 		city_nodes.append(node)
 
 func _build_props() -> void:
-	var path := "res://assets/map/props.json"
-	if not FileAccess.file_exists(path):
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not (parsed is Dictionary):
-		return
-	var models: Array = parsed.get("models", [])
-	# Group instances by (model, 1.6 km cell). Each MultiMesh node is placed at its cell centre
-	# so distance culling (visibility_range) works per region; the instances themselves keep
-	# their world position relative to that centre.
+	# props.json (scattered props + C++ parked vehicles) and details.json (C++ rooftop
+	# objects built by tools/cpp/ksm_objects from the real building footprints).
 	var cells: Dictionary = {}
-	for inst in parsed.get("instances", []):
-		var mi := int(inst[0])
-		if mi < 0 or mi >= models.size():
-			continue
-		var cx := int(floor(float(inst[1]) / PROP_CELL))
-		var cz := int(floor(float(inst[3]) / PROP_CELL))
-		var key := "%d:%d:%d" % [mi, cx, cz]
-		if not cells.has(key):
-			cells[key] = {"mi": mi, "cx": cx, "cz": cz, "list": []}
-		(cells[key]["list"] as Array).append(inst)
+	_add_prop_source("res://assets/map/props.json", cells)
+	_add_prop_source("res://assets/map/details.json", cells)
 	var keys := cells.keys()
 	keys.sort()
 	for key in keys:
 		var g: Dictionary = cells[key]
 		var list: Array = g["list"]
-		var mname: String = str(models[int(g["mi"])])
+		var mname: String = str((g["models"] as Array)[int(g["mi"])])
 		var mesh := KModelLib.prop_mesh("res://assets/models/props/%s.glb" % mname)
 		if mesh == null:
 			continue
@@ -154,6 +138,27 @@ func _build_props() -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mmi)
 		prop_nodes.append(mmi)
+
+func _add_prop_source(path: String, cells: Dictionary) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		return
+	var models: Array = parsed.get("models", [])
+	# Group instances by (model, 1.6 km cell). Each MultiMesh node is placed at its cell centre
+	# so distance culling (visibility_range) works per region; the instances themselves keep
+	# their world position relative to that centre.
+	for inst in parsed.get("instances", []):
+		var mi := int(inst[0])
+		if mi < 0 or mi >= models.size():
+			continue
+		var cx := int(floor(float(inst[1]) / PROP_CELL))
+		var cz := int(floor(float(inst[3]) / PROP_CELL))
+		var key := "%s|%d:%d:%d" % [str(models[mi]), mi, cx, cz]
+		if not cells.has(key):
+			cells[key] = {"mi": mi, "cx": cx, "cz": cz, "models": models, "list": []}
+		(cells[key]["list"] as Array).append(inst)
 
 func set_quality(low: bool) -> void:
 	_city_range = 1100.0 if low else 1500.0
