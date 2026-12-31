@@ -20,6 +20,7 @@ var landmarks: Array = []
 var dest_specs: Array = []
 
 var walker: KWalker
+var vehicle: KVehicle
 var hud: KHud
 var camera: Camera3D
 var sun: DirectionalLight3D
@@ -96,6 +97,7 @@ func _ready() -> void:
 
 	_setup_camera()
 	_setup_player()
+	_setup_vehicle()
 	_setup_route_visuals()
 
 	hud = KHud.new()
@@ -307,7 +309,9 @@ func _set_quality(low: bool) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(1024 if low else 2048, true)
 	var vp := get_viewport()
 	if vp != null:
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low else Viewport.SCREEN_SPACE_AA_FXAA
+		# GL Compatibility has no screen-space AA (FXAA warned and did nothing); use MSAA 2x on High
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 	if hud != null:
 		hud.set_quality_label(_quality_text())
 
@@ -426,6 +430,97 @@ func _dev_args() -> PackedStringArray:
 		out.append(arg)
 	return out
 
+# ------------------------------------------------------------------ drivable car + full map
+func _setup_vehicle() -> void:
+	vehicle = KVehicle.new()
+	vehicle.name = "Vehicle"
+	vehicle.map_data = map_data
+	add_child(vehicle)
+	var car := KModelLib.instantiate("res://assets/models/props/car_sedan_red.glb", true)
+	if car != null:
+		vehicle.setup_model(car)
+	else:
+		push_warning("Could not load car_sedan_red.glb")
+	var p := Vector2(walker.position.x, walker.position.z)
+	vehicle.place_at(_find_vehicle_spot(p, walker.yaw), walker.yaw)
+
+func _find_vehicle_spot(p: Vector2, yaw: float) -> Vector2:
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	for cand in [p + right * 3.0, p - right * 3.0, p - fwd * 4.5, p + fwd * 5.0, p]:
+		if map_data.can_walk(cand.x, cand.y):
+			return cand
+	return p
+
+func _player_pos_2d() -> Vector2:
+	if vehicle != null and vehicle.driving:
+		return vehicle.pos
+	return Vector2(walker.position.x, walker.position.z)
+
+func _player_yaw() -> float:
+	if vehicle != null and vehicle.driving:
+		return vehicle.yaw
+	return walker.yaw
+
+func toggle_vehicle() -> void:
+	if vehicle == null or walker == null:
+		return
+	if not vehicle.driving:
+		var p := Vector2(walker.position.x, walker.position.z)
+		vehicle.place_at(_find_vehicle_spot(p, walker.yaw), walker.yaw)
+		vehicle.driving = true
+		if walker.body != null:
+			walker.body.visible = false
+		cam_yaw_offset = 0.0
+		cam_pitch = 0.24
+		if hud != null:
+			hud.set_vehicle_label(true)
+			hud.show_message("បើកឡាន · Driving — joystick = ចង្កូត/បន្ត", 2.5)
+	else:
+		_leave_vehicle()
+		if hud != null:
+			hud.show_message("ចុះពីឡាន · On foot", 2.0)
+
+func _leave_vehicle() -> void:
+	if vehicle == null or not vehicle.driving:
+		return
+	vehicle.driving = false
+	vehicle.speed = 0.0
+	var fwd := Vector2(-sin(vehicle.yaw), -cos(vehicle.yaw))
+	var right := Vector2(cos(vehicle.yaw), -sin(vehicle.yaw))
+	var exitp := vehicle.pos
+	for cand in [vehicle.pos + right * 2.2, vehicle.pos - right * 2.2, vehicle.pos - fwd * 3.4, vehicle.pos + fwd * 3.4]:
+		if map_data.can_walk(cand.x, cand.y):
+			exitp = cand
+			break
+	walker.place_at(exitp, vehicle.yaw)
+	if walker.body != null:
+		walker.body.visible = true
+	cam_pitch = 0.14
+	cam_yaw_offset = 0.0
+	if hud != null:
+		hud.set_vehicle_label(false)
+
+func toggle_full_map() -> void:
+	if hud == null or hud.full_map == null:
+		return
+	if hud.full_map.visible:
+		hud.full_map.close()
+		return
+	if hud.touch != null:
+		hud.touch.reset()
+	hud.full_map.on_pick = _on_full_map_pick
+	hud.full_map.open(_player_pos_2d(), _player_yaw(), route_points, active_dest, hud.dest_index)
+
+func _on_full_map_pick(idx: int) -> void:
+	if hud == null or hud.full_map == null:
+		return
+	hud.select_dest(idx)
+	var d: Dictionary = hud.current_dest()
+	hud.full_map.close()
+	if not d.is_empty():
+		hud.show_message("គោលដៅ · " + str(d.get("name", "")), 2.5)
+
 func _setup_route_visuals() -> void:
 	route_mat = StandardMaterial3D.new()
 	route_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -529,7 +624,7 @@ func start_navigation(dest_idx: int = -1) -> void:
 		return
 	var d: Dictionary = dest_specs[dest_idx]
 	var to_pos: Vector2 = d["pos"]
-	var from_pos := Vector2(walker.position.x, walker.position.z)
+	var from_pos := _player_pos_2d()
 	var path := navigation.find_path(from_pos, to_pos, 520.0)
 	if path.is_empty():
 		stop_navigation()
@@ -572,29 +667,43 @@ func _process(delta: float) -> void:
 		return
 	if walker == null or hud == null:
 		return
+	var map_open := hud.full_map != null and hud.full_map.visible
 	var t: KTouchControls = hud.touch
-	var mv := t.joy if t != null else Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		mv.y += 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		mv.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		mv.x += 1.0
+	var mv := Vector2.ZERO
+	if not map_open:
+		mv = t.joy if t != null else Vector2.ZERO
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			mv.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			mv.y += 1.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			mv.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			mv.x += 1.0
 	mv = mv.limit_length(1.0)
-	var sprint := (t != null and t.sprint_held) or Input.is_key_pressed(KEY_SHIFT)
-	var cam_yaw := walker.yaw + cam_yaw_offset
-	walker.step_physics(delta, mv, sprint, cam_yaw)
+	var sprint := (not map_open) and ((t != null and t.sprint_held) or Input.is_key_pressed(KEY_SHIFT))
+	var driving := vehicle != null and vehicle.driving
+	if driving:
+		vehicle.step(delta, -mv.y, mv.x, sprint)
+		walker.position = vehicle.position
+		walker.yaw = vehicle.yaw
+		walker.rotation.y = vehicle.yaw
+		walker.moving = false
+		walker.current_speed = 0.0
+		if walker.body != null:
+			walker.body.visible = false
+	else:
+		var cam_yaw := walker.yaw + cam_yaw_offset
+		walker.step_physics(delta, mv, sprint, cam_yaw)
 	if npc_manager != null:
 		npc_manager.update(delta, walker.position)
 	if _look_index == -99:
-		var rate := 1.9 if walker.moving else 0.18
+		var rate := 1.9 if (walker.moving or (driving and absf(vehicle.speed) > 2.0)) else 0.18
 		cam_yaw_offset = lerp_angle(cam_yaw_offset, 0.0, clampf(delta * rate, 0.0, 1.0))
 	_update_camera(delta)
 
 	if active_dest != Vector2.INF:
-		var wp := Vector2(walker.position.x, walker.position.z)
+		var wp := _player_pos_2d()
 		var dist := wp.distance_to(active_dest)
 		if dist < 28.0:
 			hud.set_dist_text("ដល់ហើយ! · Arrived")
@@ -622,21 +731,28 @@ func _process(delta: float) -> void:
 		_fps_frames = 0
 		_auto_adjust_quality()
 
-	hud.update_hud(Vector2(walker.position.x, walker.position.z), walker.yaw, route_points, active_dest,
-		int(round(_fps)), _quality_text())
+	var speed_txt := ""
+	if driving:
+		speed_txt = "%d km/h" % int(round(vehicle.kmh()))
+	hud.update_hud(_player_pos_2d(), _player_yaw(), route_points, active_dest,
+		int(round(_fps)), _quality_text(), speed_txt)
 
 func _update_camera(delta: float, snap: bool = false) -> void:
 	if walker == null or camera == null:
 		return
-	var focus := walker.position
-	var cy := walker.yaw + cam_yaw_offset
+	var driving := vehicle != null and vehicle.driving
+	var focus := vehicle.position if driving else walker.position
+	var cy := _player_yaw() + cam_yaw_offset
 	var cp := cos(cam_pitch)
-	var offset := Vector3(sin(cy) * cp, sin(cam_pitch), cos(cy) * cp) * cam_distance
+	var dist := cam_distance
+	if driving:
+		dist = 11.5 + 1.5 * clampf(absf(vehicle.speed) / KVehicle.MAX_SPEED, 0.0, 1.0)
+	var offset := Vector3(sin(cy) * cp, sin(cam_pitch), cos(cy) * cp) * dist
 	# slight over-the-shoulder framing: the explorer sits left of screen centre
 	var right := Vector3(cos(cy), 0.0, -sin(cy))
 	var fwd := Vector3(-sin(cy), 0.0, -cos(cy))
-	var shoulder := right * 0.75
-	var target := focus + offset + Vector3(0.0, 1.6, 0.0) + shoulder
+	var shoulder := right * (0.0 if driving else 0.75)
+	var target := focus + offset + Vector3(0.0, 1.9 if driving else 1.6, 0.0) + shoulder
 	var gy := map_data.ground_y(target.x, target.z) + 0.45
 	if target.y < gy:
 		target.y = gy
@@ -644,7 +760,7 @@ func _update_camera(delta: float, snap: bool = false) -> void:
 		camera.position = target
 	else:
 		camera.position = camera.position.lerp(target, 1.0 - exp(-delta * 7.0))
-	var look := focus + Vector3(0.0, 1.42, 0.0) + shoulder + fwd * 2.4
+	var look := focus + Vector3(0.0, 1.3 if driving else 1.42, 0.0) + shoulder + fwd * (4.0 if driving else 2.4)
 	camera.look_at(look, Vector3.UP)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -687,6 +803,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_time()
 			KEY_Q:
 				toggle_quality()
+			KEY_M:
+				toggle_full_map()
+			KEY_E, KEY_F:
+				toggle_vehicle()
+			KEY_ESCAPE:
+				if hud != null and hud.full_map != null and hud.full_map.visible:
+					hud.full_map.close()
 			KEY_R:
 				_reset_player()
 			KEY_1, KEY_2, KEY_3, KEY_4:
@@ -696,6 +819,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.set_time_label(str(p["label"]))
 
 func _reset_player() -> void:
+	if vehicle != null and vehicle.driving:
+		_leave_vehicle()
 	_setup_player_position_only()
 	stop_navigation()
 	hud.show_message("ត្រឡប់ទៅចំណុចចាប់ផ្តើម · Back to start", 2.2)
@@ -757,6 +882,7 @@ func _run_smoke_test() -> void:
 	# --- landmarks + destinations
 	_check(landmark_builder.placed.size() == 31, "landmarks placed %d" % landmark_builder.placed.size(), fails, notes)
 	_check(dest_specs.size() == 29, "destinations %d" % dest_specs.size(), fails, notes)
+	_check(landmark_builder.name_labels.size() >= 30, "real OSM building name labels %d" % landmark_builder.name_labels.size(), fails, notes)
 
 	# --- NPC pedestrians (C++ road-sample routes) + C++ detail models
 	_check(npc_manager != null and npc_manager.npcs.size() >= 24, "npc pedestrians %d" % (npc_manager.npcs.size() if npc_manager != null else 0), fails, notes)
@@ -849,6 +975,62 @@ func _run_smoke_test() -> void:
 	var cd := Vector2(cp.x, cp.z).distance_to(p_after)
 	_check(cd > 2.0 and cd < 20.0, "camera follow distance %.1f m" % cd, fails, notes)
 
+	# --- drivable car
+	_check(vehicle != null and vehicle.body != null, "drivable car model loaded", fails, notes)
+	if vehicle != null and vehicle.body != null:
+		var start_info := map_data.nearest_road_point(-1789.97, 1587.84, 90.0)
+		var start_pt: Vector2 = start_info["pos"]
+		var start_d: Vector2 = start_info["dir"]
+		var car_yaw := atan2(-start_d.x, -start_d.y)
+		vehicle.driving = true
+		vehicle.place_at(start_pt, car_yaw)
+		for i in range(60):
+			vehicle.step(1.0 / 30.0, 1.0, 0.0, false)
+		var car_pos := vehicle.pos
+		_check(start_pt.distance_to(car_pos) > 8.0, "car drives %.1f m in 2 s (%.0f km/h)" % [start_pt.distance_to(car_pos), vehicle.kmh()], fails, notes)
+		_check(is_finite(car_pos.x) and is_finite(car_pos.y) and is_finite(vehicle.position.y), "car position finite", fails, notes)
+		_check(absf(vehicle.position.y - map_data.ground_y(car_pos.x, car_pos.y)) < 1.2, "car follows terrain (y=%.2f)" % vehicle.position.y, fails, notes)
+		var yaw_before := vehicle.yaw
+		for i in range(40):
+			vehicle.step(1.0 / 30.0, 1.0, 1.0, false)
+		_check(absf(angle_difference(yaw_before, vehicle.yaw)) > 0.05, "car steering turns %.2f rad" % absf(angle_difference(yaw_before, vehicle.yaw)), fails, notes)
+		var sea_pt := Vector2(-13140.0, 2764.0)
+		vehicle.place_at(sea_pt, 0.0)
+		for i in range(20):
+			vehicle.step(1.0 / 30.0, 1.0, 0.0, false)
+		_check(vehicle.pos.distance_to(sea_pt) < 0.05, "car blocked in sea", fails, notes)
+		# enter / exit flow through main
+		vehicle.driving = false
+		walker.place_at(p_before, walker.yaw)
+		toggle_vehicle()
+		_check(vehicle.driving and not walker.body.visible, "toggle_vehicle enters car", fails, notes)
+		_check(vehicle.pos.distance_to(p_before) < 8.0, "car appears next to the player (%.1f m)" % vehicle.pos.distance_to(p_before), fails, notes)
+		var vp_before := vehicle.position
+		for i in range(30):
+			vehicle.step(1.0 / 30.0, 1.0, 0.0, false)
+		_check(vehicle.position.distance_to(vp_before) > 2.0, "car moves while driving", fails, notes)
+		toggle_vehicle()
+		_check(not vehicle.driving and walker.body.visible, "toggle_vehicle exits car", fails, notes)
+		_check(map_data.can_walk(walker.position.x, walker.position.z), "walker exits on walkable ground", fails, notes)
+		walker.place_at(p_before, walker.yaw)
+		vehicle.place_at(start_pt, car_yaw)
+		_update_camera(1.0 / 30.0, true)
+
+	# --- full map overlay
+	_check(hud.full_map != null and hud.full_map._map_tex != null, "full map overview texture loaded", fails, notes)
+	toggle_full_map()
+	_check(hud.full_map.visible, "tap MAP opens full map", fails, notes)
+	var fm_area := hud.full_map._map_area()
+	_check(fm_area.size.x > 100.0 and fm_area.size.y > 100.0, "full map area %.0f x %.0f" % [fm_area.size.x, fm_area.size.y], fails, notes)
+	hud.full_map._zoom_at(2.0, fm_area.get_center())
+	_check(hud.full_map._zoom > 1.9, "full map zoom works (x%.1f)" % hud.full_map._zoom, fails, notes)
+	_on_full_map_pick(3)
+	_check(hud.dest_index == 3 and not hud.full_map.visible, "tapping a destination dot picks it and closes the map", fails, notes)
+	toggle_full_map()
+	_check(hud.full_map.visible, "full map reopens", fails, notes)
+	toggle_full_map()
+	_check(not hud.full_map.visible, "MAP toggles the full map closed", fails, notes)
+
 	# --- day / night
 	set_time(21.0)
 	_check(is_night(), "night mode active at 21:00", fails, notes)
@@ -859,10 +1041,10 @@ func _run_smoke_test() -> void:
 	_check(not _quality_low and _quality_text() == "ខ្ពស់ High", "default quality is High (%s)" % _quality_text(), fails, notes)
 	_set_quality(true)
 	_check(world._city_range < 1300.0, "low quality culls city range %.0f" % world._city_range, fails, notes)
-	_check(get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "low quality disables FXAA", fails, notes)
+	_check(get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "low quality disables MSAA", fails, notes)
 	_set_quality(false)
 	_check(world._city_range > 1400.0, "high quality restores city range %.0f" % world._city_range, fails, notes)
-	_check(get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA, "high quality enables FXAA", fails, notes)
+	_check(get_viewport().msaa_3d == Viewport.MSAA_2X, "high quality enables MSAA 2x", fails, notes)
 	_check(sun.shadow_enabled and sun.directional_shadow_max_distance > 150.0, "high quality sun shadows %.0f m" % sun.directional_shadow_max_distance, fails, notes)
 	# auto-quality must not flip-flop: High -> Low only after 2 slow windows, one automatic
 	# retry when Low is fast, and if High is slow again Low stays for good

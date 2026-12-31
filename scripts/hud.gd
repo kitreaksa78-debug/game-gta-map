@@ -25,6 +25,9 @@ var _btn_go: Button
 var _btn_stop: Button
 var _btn_time: Button
 var _btn_quality: Button
+var _btn_map: Button
+var _btn_car: Button
+var full_map: KFullMap
 var _msg_timer: float = 0.0
 var _last_dist: String = ""
 var _last_info: String = ""
@@ -132,6 +135,8 @@ func setup(main_node: Node3D, md: KMapData, dests: Array) -> void:
 	_root.add_child(minimap)
 	if map_data != null:
 		minimap.setup(map_data)
+	minimap.mouse_filter = Control.MOUSE_FILTER_STOP
+	minimap.gui_input.connect(_on_minimap_input)
 
 	var rp := _make_panel(Color(0.03, 0.06, 0.10, 0.50))
 	rp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -152,6 +157,26 @@ func setup(main_node: Node3D, md: KMapData, dests: Array) -> void:
 	_btn_time.pressed.connect(_on_time)
 	_btn_quality.pressed.connect(_on_quality)
 
+	# ---------------- full map + car buttons (top-right, below time/quality)
+	var mp := _make_panel(Color(0.03, 0.06, 0.10, 0.50))
+	mp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	mp.offset_left = -14 - 336
+	mp.offset_right = -14
+	mp.offset_top = 234
+	mp.offset_bottom = 234 + 42
+	_root.add_child(mp)
+	var mh := HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 5)
+	mp.add_child(mh)
+	_btn_map = _make_button("ផែនទី · MAP", Color(0.12, 0.42, 0.56, 0.92), 150, 34)
+	_btn_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mh.add_child(_btn_map)
+	_btn_car = _make_button("ឡាន · DRIVE", Color(0.62, 0.42, 0.10, 0.92), 150, 34)
+	_btn_car.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mh.add_child(_btn_car)
+	_btn_map.pressed.connect(_on_map)
+	_btn_car.pressed.connect(_on_car)
+
 	# ---------------- toast message (bottom centre, above the controls)
 	_lbl_msg = _make_label("", 20, Color(1.0, 0.96, 0.82, 1.0))
 	_lbl_msg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -170,6 +195,15 @@ func setup(main_node: Node3D, md: KMapData, dests: Array) -> void:
 	touch = KTouchControls.new()
 	touch.name = "TouchControls"
 	_root.add_child(touch)
+
+	# ---------------- full-map overlay (top-most, hidden until MAP is tapped)
+	full_map = KFullMap.new()
+	full_map.name = "FullMap"
+	_root.add_child(full_map)
+	full_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if map_data != null:
+		full_map.setup(map_data, dest_specs)
+	full_map.visible = false
 
 	_refresh_dest()
 
@@ -270,6 +304,31 @@ func _on_quality() -> void:
 	if main != null and main.has_method("toggle_quality"):
 		main.call("toggle_quality")
 
+func _on_map() -> void:
+	if main != null and main.has_method("toggle_full_map"):
+		main.call("toggle_full_map")
+
+func _on_car() -> void:
+	if main != null and main.has_method("toggle_vehicle"):
+		main.call("toggle_vehicle")
+
+func _on_minimap_input(event: InputEvent) -> void:
+	# emulated mouse from touch is on by default, so this fires for taps and clicks alike
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		minimap.accept_event()
+		_on_map()
+
+func set_vehicle_label(driving: bool) -> void:
+	if _btn_car != null:
+		_btn_car.text = "ចុះពីឡាន · EXIT" if driving else "ឡាន · DRIVE"
+
+func select_dest(idx: int) -> void:
+	dest_index = posmod(idx, maxi(dest_specs.size(), 1))
+	_refresh_dest()
+	set_dist_text("ចុច ធ្វើដំណើរ ដើម្បីរកផ្លូវ · Press GO for route")
+	if main != null and main.has_method("on_dest_changed"):
+		main.call("on_dest_changed")
+
 func set_dist_text(t: String) -> void:
 	if t != _last_dist:
 		_last_dist = t
@@ -287,14 +346,18 @@ func show_message(text: String, secs: float = 3.0) -> void:
 	_lbl_msg.modulate.a = 1.0
 
 func update_hud(player_pos: Vector2, player_yaw: float, route_points: PackedVector2Array,
-		dest_pos: Vector2, fps: int, quality_text: String) -> void:
+		dest_pos: Vector2, fps: int, quality_text: String, extra: String = "") -> void:
 	if minimap != null:
 		minimap.player_pos = player_pos
 		minimap.player_yaw = player_yaw
 		minimap.route_points = route_points
 		minimap.dest_pos = dest_pos
 		minimap.queue_redraw()
+	if full_map != null and full_map.visible:
+		full_map.update_player(player_pos, player_yaw, route_points, dest_pos, dest_index)
 	var info := "FPS %d · Quality %s" % [fps, quality_text]
+	if extra != "":
+		info += " · " + extra
 	if info != _last_info:
 		_last_info = info
 		_lbl_info.text = info

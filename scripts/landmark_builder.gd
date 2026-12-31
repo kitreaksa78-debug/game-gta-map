@@ -16,6 +16,7 @@ const YAW_OVERRIDE := {
 const NO_SHADOW_TYPES := ["beach"]
 
 var placed: Array = []
+var name_labels: Array = []
 
 func build(map_data: KMapData, landmarks: Array) -> void:
 	for lm in landmarks:
@@ -43,6 +44,46 @@ func build(map_data: KMapData, landmarks: Array) -> void:
 			"name": lm["name"], "name_km": lm.get("name_km", ""), "type": ltype,
 			"dest": bool(lm.get("dest", false)), "node": node, "x": x, "z": z,
 		})
+	_add_building_labels(map_data)
+
+## Floating name signs above real OSM buildings that carry a name (banks, hotels, shops...).
+func _add_building_labels(map_data: KMapData) -> void:
+	var f := load("res://assets/fonts/NotoSans-Regular.ttf") as FontFile
+	var kh := load("res://assets/fonts/NotoSansKhmer.ttf") as Font
+	if f != null and kh != null:
+		var fb: Array[Font] = [kh]
+		f.fallbacks = fb
+	for b in map_data.buildings:
+		var nm := str(b.get("name", "")).strip_edges()
+		if nm == "" or nm.length() < 2:
+			continue
+		# the bundled Latin + Khmer fonts have no CJK glyphs; Label3D errors on missing glyphs
+		if _has_cjk(nm):
+			continue
+		var x := float(b["cx"])
+		var z := float(b["cz"])
+		var lbl := Label3D.new()
+		lbl.text = nm
+		if f != null:
+			lbl.font = f
+		lbl.font_size = 56
+		lbl.pixel_size = 0.017
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.outline_size = 14
+		lbl.outline_modulate = Color(0.04, 0.05, 0.08, 0.95)
+		lbl.modulate = Color(1.0, 0.93, 0.72, 1.0)
+		lbl.position = Vector3(x, map_data.ground_y(x, z) + float(b["height"]) + 1.8, z)
+		lbl.visibility_range_end = 340.0
+		lbl.visibility_range_end_margin = 40.0
+		lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lbl)
+		name_labels.append(lbl)
+
+func _has_cjk(s: String) -> bool:
+	for i in range(s.length()):
+		if s.unicode_at(i) >= 0x2E80:
+			return true
+	return false
 
 func set_visibility(end: float) -> void:
 	for p in placed:
