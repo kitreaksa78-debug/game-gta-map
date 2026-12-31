@@ -451,6 +451,155 @@ def build_roads(chunks: dict):
     print(f"[world] road quads added: {count}")
 
 
+def _add_windows_to_wall(chunks, key, a, q, wbase, wtop, style, bi, nx, nz, ln):
+    """Add glass window quads (with frames) to a wall segment."""
+    if style == 3:  # glass tower: whole wall is glass
+        return
+    if style == 6:
+        win_w, win_h, sill_step = 0.85, 1.0, 1.6
+    elif style in (1, 2):
+        win_w, win_h, sill_step = 1.05, 1.35, 1.8
+    elif style == 5:
+        win_w, win_h, sill_step = 1.2, 1.1, 2.0
+    else:
+        win_w, win_h, sill_step = 1.15, 1.4, 1.7
+
+    n_wins = max(1, min(7, int(ln / 2.7)))
+    spacing = ln / (n_wins + 1)
+    ex, ez = q[0] - a[0], q[1] - a[1]
+    # vertical levels
+    levels = []
+    y = wbase + 0.4
+    while y + win_h < wtop:
+        levels.append(y)
+        y += sill_step + win_h
+    if not levels:
+        levels = [wbase + 0.3]
+
+    for lvl in levels:
+        for i in range(1, n_wins + 1):
+            t = i * spacing / ln
+            cx = a[0] + ex * t
+            cz = a[1] + ez * t
+            wy0 = lvl
+            wy1 = lvl + win_h
+            if wy1 > wtop:
+                continue
+            half_w = win_w * 0.5
+            wx0 = cx - (ex / ln) * half_w
+            wz0 = cz - (ez / ln) * half_w
+            wx1 = cx + (ex / ln) * half_w
+            wz1 = cz + (ez / ln) * half_w
+            off = 0.075
+            # glass quad
+            surf = get_surf(chunks, key, "glass_window")
+            g0 = (wx0 + nx * off, wy0, wz0 + nz * off)
+            g1 = (wx1 + nx * off, wy0, wz1 + nz * off)
+            g2 = (wx1 + nx * off, wy1, wz1 + nz * off)
+            g3 = (wx0 + nx * off, wy1, wz0 + nz * off)
+            surf.quad(g0, g1, g2, g3, normal=(nx, 0, nz),
+                      uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+            # window sill (thin ledge below)
+            ssurf = get_surf(chunks, key, "window_sill")
+            sill_w = win_w + 0.18
+            shx0 = cx - (ex / ln) * (sill_w * 0.5)
+            shz0 = cz - (ez / ln) * (sill_w * 0.5)
+            shx1 = cx + (ex / ln) * (sill_w * 0.5)
+            shz1 = cz + (ez / ln) * (sill_w * 0.5)
+            ssurf.quad(
+                (shx0 + nx * 0.06, wy0 - 0.06, shz0 + nz * 0.06),
+                (shx1 + nx * 0.06, wy0 - 0.06, shz1 + nz * 0.06),
+                (shx1 + nx * 0.14, wy0, shz1 + nz * 0.14),
+                (shx0 + nx * 0.14, wy0, shz0 + nz * 0.14),
+                normal=(nx, 0.3, nz), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+            # AC unit below some windows (every other, on upper levels)
+            if lvl > wbase + 1.0 and i % 2 == 0 and h01(str(bi) + str(i) + str(int(lvl)), 40) > 0.55:
+                acsurf = get_surf(chunks, key, "ac_unit")
+                acw, ach, acd = 0.75, 0.42, 0.32
+                ax0 = cx - (ex / ln) * (acw * 0.5)
+                az0 = cz - (ez / ln) * (acw * 0.5)
+                ax1 = cx + (ex / ln) * (acw * 0.5)
+                az1 = cz + (ez / ln) * (acw * 0.5)
+                ay0 = wy0 - 0.55
+                ay1 = ay0 + ach
+                # box (front face)
+                acsurf.quad(
+                    (ax0 + nx * 0.08, ay0, az0 + nz * 0.08),
+                    (ax1 + nx * 0.08, ay0, az1 + nz * 0.08),
+                    (ax1 + nx * 0.08, ay1, az1 + nz * 0.08),
+                    (ax0 + nx * 0.08, ay1, az0 + nz * 0.08),
+                    normal=(nx, 0, nz), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+                # top
+                acsurf.quad(
+                    (ax0 + nx * 0.08, ay1, az0 + nz * 0.08),
+                    (ax1 + nx * 0.08, ay1, az1 + nz * 0.08),
+                    (ax1 + nx * (0.08 + acd), ay1, az1 + nz * (0.08 + acd)),
+                    (ax0 + nx * (0.08 + acd), ay1, az0 + nz * (0.08 + acd)),
+                    normal=(0, 1, 0), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+
+
+def _add_balconies(chunks, key, pts, cx, cz, g, top, style, bi):
+    """Add one protruding balcony slab with railing on the longest wall."""
+    n = len(pts)
+    best_i = -1; best_ln = 0.0
+    for i in range(n):
+        a = pts[i]; q = pts[(i + 1) % n]
+        ln = math.hypot(q[0] - a[0], q[1] - a[1])
+        if ln > best_ln:
+            best_ln = ln; best_i = i
+    if best_i < 0 or best_ln < 5.0:
+        return
+    i = best_i
+    a = pts[i]; q = pts[(i + 1) % n]
+    ex, ez = q[0] - a[0], q[1] - a[1]
+    ln = math.hypot(ex, ez)
+    nx2, nz2 = ez / ln, -ex / ln
+    mx, mz = (a[0] + q[0]) * 0.5, (a[1] + q[1]) * 0.5
+    if (mx - cx) * nx2 + (mz - cz) * nz2 < 0.0:
+        nx2, nz2 = -nx2, -nz2
+    by = g + (top - g) * 0.55
+    # balcony slab
+    depth = 1.6
+    width = min(ln * 0.7, 4.5)
+    cxw = (a[0] + q[0]) * 0.5
+    czw = (a[1] + q[1]) * 0.5
+    x0 = cxw - (ex / ln) * (width * 0.5)
+    z0 = czw - (ez / ln) * (width * 0.5)
+    x1 = cxw + (ex / ln) * (width * 0.5)
+    z1 = czw + (ez / ln) * (width * 0.5)
+    bsurf = get_surf(chunks, key, "balcony_concrete")
+    bsurf.quad(
+        (x0 + nx2 * 0.1, by, z0 + nz2 * 0.1),
+        (x1 + nx2 * 0.1, by, z1 + nz2 * 0.1),
+        (x1 + nx2 * depth, by, z1 + nz2 * depth),
+        (x0 + nx2 * depth, by, z0 + nz2 * depth),
+        normal=(0, 1, 0), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+    bsurf.quad(
+        (x0 + nx2 * 0.1, by - 0.12, z0 + nz2 * 0.1),
+        (x1 + nx2 * 0.1, by - 0.12, z1 + nz2 * 0.1),
+        (x1 + nx2 * depth, by - 0.12, z1 + nz2 * depth),
+        (x0 + nx2 * depth, by - 0.12, z0 + nz2 * depth),
+        normal=(0, -1, 0), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(0.85, 0.83, 0.78))
+    # railing
+    rsurf = get_surf(chunks, key, "balcony_rail")
+    rail_y = by + 1.0
+    rsurf.quad(
+        (x0 + nx2 * depth, rail_y, z0 + nz2 * depth),
+        (x1 + nx2 * depth, rail_y, z1 + nz2 * depth),
+        (x1 + nx2 * depth, rail_y + 0.06, z1 + nz2 * depth),
+        (x0 + nx2 * depth, rail_y + 0.06, z0 + nz2 * depth),
+        normal=(nx2, 0, nz2), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+    nb = max(2, int(width / 0.9))
+    for k in range(nb + 1):
+        tx = k / nb
+        bx = x0 + (x1 - x0) * tx + nx2 * depth
+        bz = z0 + (z1 - z0) * tx + nz2 * depth
+        rsurf.quad(
+            (bx - 0.03, by, bz - 0.03), (bx + 0.03, by, bz + 0.03),
+            (bx + 0.03, rail_y, bz + 0.03), (bx - 0.03, rail_y, bz - 0.03),
+            normal=(nx2, 0, nz2), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
+
+
 def add_building(chunks: dict, bi: int, b: dict):
     pts = [(float(p[0]), float(p[1])) for p in b["pts"]]
     if len(pts) < 3:
@@ -521,6 +670,32 @@ def add_building(chunks: dict, bi: int, b: dict):
             wall_strip(base, top, "roof_concrete", -base / 3.3, -top / 3.3, u0, u1)
         else:
             wall_strip(base, top, "facade_residential", -base / 3.3, -top / 3.3, u0, u1)
+
+    # ---- windows + AC units on walls (high-detail pass)
+    if style != 3 and top - base > 4.0:
+        for i in range(n):
+            a = pts[i]
+            q = pts[(i + 1) % n]
+            ex, ez = q[0] - a[0], q[1] - a[1]
+            ln = math.hypot(ex, ez)
+            if ln < 3.0:
+                continue
+            nx2, nz2 = ez / ln, -ex / ln
+            mx, mz = (a[0] + q[0]) * 0.5, (a[1] + q[1]) * 0.5
+            if (mx - cx) * nx2 + (mz - cz) * nz2 < 0.0:
+                nx2, nz2 = -nx2, -nz2
+            if style in (1, 2):
+                wbase = g + 4.0
+            else:
+                wbase = base + 1.2
+            wtop = top - 0.6
+            if wtop - wbase < 1.5:
+                continue
+            _add_windows_to_wall(chunks, key, a, q, wbase, wtop, style, bi, nx2, nz2, ln)
+
+    # ---- balconies on residential / hotel / shophouse buildings (subset, to keep size sane)
+    if style in (0, 1, 2, 4) and top - g > 6.0 and h01(str(bi), 60) > 0.62:
+        _add_balconies(chunks, key, pts, cx, cz, g, top, style, bi)
 
     # ---- footprint triangulation (for flat roofs)
     tris = earclip(pts)

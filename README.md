@@ -38,7 +38,7 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.3 (versionCode 4); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.4 (versionCode 5); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
 
 ### អ្វីថ្មីក្នុង 1.0.3 · What's new in 1.0.3 (Blender + C++ content pipeline, parked vehicles)
@@ -51,7 +51,7 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
   accessors/materials/triangles) ហើយសរសេរ `assets/map/vehicles.json` និង `assets/map/models_index.json`។
   Godot load GLB ទាំងនោះចូល MultiMesh ជា cell 1.6 គ.ម (props សរុប ៣,៥២៦ → **៤,៣៤៦** instances, ៣៨ ម៉ូដែល)។
 - **dev**: `--at=<x>,<z>` ដើម្បី spawn ត្រង់ចំណុចណាមួយ (Web: `?at=-933.4,-1395.5&hour=16.6&face=0`)។
-- **នៅខ្វះ**: រថយន្តឈប់ស្ងាត់ (មិនមានបើកបរ/ចរាចរណ៍), គ្មានកាំភ្លើង/បេសកកម្ម; រូបរាងយានយន្តជា low-poly មិនដល់កម្រិត GTA V។
+- **1.0.4 (high-detail pass)**: អគារមានបង្អួចកញ្ចក់ + ក្រប + កន្លែងត្រជាក់ (AC) + បាល់កុន (balcony); យានជំនិះ Blender បាន subdivision + កង់ ៣២ ផ្នែក (tris ~5.7k/คัน, ពី 4.4k); ផ្ទៃក្រុង ~935k triangles (ពី ~400k)។ នៅខ្វះ: រថយន្តឈប់ស្ងាត់ (មិនមានបើកបរ/ចរាចរណ៍), គ្មានកាំភ្លើង/បេសកកម្ម; មិនទាន់ដល់កម្រិត GTA V ពិតប្រាកដ (mobile GL Compatibility 6GB RAM)។
 
 ### អ្វីថ្មីក្នុង 1.0.2 · What's new in 1.0.2 (visual upgrade)
 - **រូបរាងស្រស់ស្អាតជាងមុន**: មេឃថ្ងៃ/ថ្ងៃលិច/យប់ថ្មី (ពពកមានពន្លឺ និងស្រមោល, ផ្កាយ, ព្រះចន្ទ),

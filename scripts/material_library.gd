@@ -116,6 +116,21 @@ static func build() -> void:
 	(mats["sidewalk"] as StandardMaterial3D).albedo_color = Color(0.76, 0.75, 0.72, 1.0)
 	(mats["lc_concrete"] as StandardMaterial3D).albedo_color = Color(0.76, 0.75, 0.72, 1.0)
 	(mats["concrete"] as StandardMaterial3D).albedo_color = Color(0.84, 0.83, 0.80, 1.0)
+
+	# ---------------- high-detail building additions (windows, doors, balconies, AC)
+	mats["glass_window"] = _std({"color": Color(0.30, 0.42, 0.55, 0.75), "rough": 0.08, "metal": 0.4,
+		"transparent": true, "vcol": false, "spec": 0.9})
+	mats["glass_window"] .albedo_color = Color(0.32, 0.45, 0.58, 0.7)
+	mats["glass_window"].metallic = 0.35
+	mats["glass_window"].roughness = 0.06
+	mats["window_frame"] = _std({"color": Color(0.22, 0.23, 0.25, 1.0), "rough": 0.45, "metal": 0.65, "vcol": false, "spec": 0.5})
+	mats["door_wood"] = _std({"color": Color(0.38, 0.26, 0.16, 1.0), "rough": 0.72, "metal": 0.0, "vcol": false, "spec": 0.35})
+	mats["door_metal"] = _std({"color": Color(0.42, 0.44, 0.46, 1.0), "rough": 0.38, "metal": 0.55, "vcol": false, "spec": 0.6})
+	mats["balcony_concrete"] = _std({"color": Color(0.72, 0.70, 0.66, 1.0), "rough": 0.85, "metal": 0.0, "vcol": false, "spec": 0.3})
+	mats["balcony_rail"] = _std({"color": Color(0.55, 0.56, 0.58, 1.0), "rough": 0.4, "metal": 0.5, "vcol": false, "spec": 0.5})
+	mats["ac_unit"] = _std({"color": Color(0.88, 0.89, 0.90, 1.0), "rough": 0.55, "metal": 0.15, "vcol": false, "spec": 0.4})
+	mats["window_sill"] = _std({"color": Color(0.62, 0.60, 0.56, 1.0), "rough": 0.8, "metal": 0.0, "vcol": false, "spec": 0.3})
+	mats["shop_door_glass"] = _std({"color": Color(0.40, 0.50, 0.60, 0.55), "rough": 0.1, "metal": 0.2, "transparent": true, "vcol": false, "spec": 0.85})
 	mats["lc_pitch"] = _std({"tex": "grass", "normal": "grass_normal", "rough": 0.9, "color": Color(0.82, 1.0, 0.74, 1.0)})
 
 	# road paint + painted metal (flat colours, vertex colour still applies)

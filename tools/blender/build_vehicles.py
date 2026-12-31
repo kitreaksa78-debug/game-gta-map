@@ -79,7 +79,7 @@ def material(name):
 
 
 # ---------------------------------------------------------------- mesh helpers
-def make_mesh(name, verts, faces, mat, bevel=0.0, segments=2, smooth=True, angle=38.0):
+def make_mesh(name, verts, faces, mat, bevel=0.0, segments=2, smooth=True, angle=38.0, subdiv=0):
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     me.validate()
@@ -93,6 +93,11 @@ def make_mesh(name, verts, faces, mat, bevel=0.0, segments=2, smooth=True, angle
     me.materials.append(material(mat))
     for p in me.polygons:
         p.use_smooth = smooth
+    if subdiv and subdiv > 0:
+        md = ob.modifiers.new("subdiv", "SUBSURF")
+        md.levels = subdiv
+        md.render_levels = subdiv
+        md.subdivision_type = "CATMULL_CLARK"
     if bevel > 0.0:
         md = ob.modifiers.new("bevel", "BEVEL")
         md.width = bevel
@@ -103,16 +108,16 @@ def make_mesh(name, verts, faces, mat, bevel=0.0, segments=2, smooth=True, angle
     return ob
 
 
-def box(name, center, size, mat, bevel=0.0, segments=2, smooth=False):
+def box(name, center, size, mat, bevel=0.0, segments=2, smooth=False, subdiv=0):
     cx, cy, cz = center
     sx, sy, sz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
     v = [(cx - sx, cy - sy, cz - sz), (cx + sx, cy - sy, cz - sz), (cx + sx, cy + sy, cz - sz), (cx - sx, cy + sy, cz - sz),
          (cx - sx, cy - sy, cz + sz), (cx + sx, cy - sy, cz + sz), (cx + sx, cy + sy, cz + sz), (cx - sx, cy + sy, cz + sz)]
     f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    return make_mesh(name, v, f, mat, bevel=bevel, segments=segments, smooth=(bevel > 0.0 and smooth))
+    return make_mesh(name, v, f, mat, bevel=bevel, segments=segments, smooth=(bevel > 0.0 and smooth), subdiv=subdiv)
 
 
-def extrude_profile(name, prof, half_w, mat, bevel=0.0, segments=3):
+def extrude_profile(name, prof, half_w, mat, bevel=0.0, segments=3, subdiv=0):
     """Extrude a closed (x, z) outline along Y (symmetric, half width half_w)."""
     n = len(prof)
     verts = [(x, -half_w, z) for x, z in prof] + [(x, half_w, z) for x, z in prof]
@@ -120,10 +125,10 @@ def extrude_profile(name, prof, half_w, mat, bevel=0.0, segments=3):
     for i in range(n):
         j = (i + 1) % n
         faces.append((i, j, n + j, n + i))
-    return make_mesh(name, verts, faces, mat, bevel=bevel, segments=segments)
+    return make_mesh(name, verts, faces, mat, bevel=bevel, segments=segments, subdiv=subdiv)
 
 
-def loft(name, ring_a, ring_b, mat, bevel=0.0, segments=2):
+def loft(name, ring_a, ring_b, mat, bevel=0.0, segments=2, subdiv=0):
     """Closed loft between two quads given as 4 (x, y, z) corners each (same winding)."""
     verts = list(ring_a) + list(ring_b)
     faces = []
@@ -132,10 +137,10 @@ def loft(name, ring_a, ring_b, mat, bevel=0.0, segments=2):
         faces.append((i, j, 4 + j, 4 + i))
     faces.append((0, 3, 2, 1))
     faces.append((4, 5, 6, 7))
-    return make_mesh(name, verts, faces, mat, bevel=bevel, segments=segments)
+    return make_mesh(name, verts, faces, mat, bevel=bevel, segments=segments, subdiv=subdiv)
 
 
-def wheel(name, center, radius, width, rim_mat="car_chrome", segs=24, tire_mat="car_tire", hub=True):
+def wheel(name, center, radius, width, rim_mat="car_chrome", segs=32, tire_mat="car_tire", hub=True):
     """Wheel with axis along Y (left/right side of the car)."""
     cx, cy, cz = center
     hw = width * 0.5
@@ -218,7 +223,7 @@ def build_car(paint, kind="sedan"):
 
     hw = W * 0.5
     # main body shell
-    obs.append(extrude_profile("body", body_prof, hw, paint, bevel=0.085, segments=3))
+    obs.append(extrude_profile("body", body_prof, hw, paint, bevel=0.085, segments=4, subdiv=2))
     # greenhouse (glass) + roof panel
     z0 = belt + 0.005 if kind != "pickup" else 1.13
     xb0, xb1 = cab_b
@@ -226,10 +231,10 @@ def build_car(paint, kind="sedan"):
     hb, ht = cab_hw
     ring_b = [(xb0, -hb, z0), (xb1, -hb, z0), (xb1, hb, z0), (xb0, hb, z0)]
     ring_t = [(xt0, -ht, roof), (xt1, -ht, roof), (xt1, ht, roof), (xt0, ht, roof)]
-    obs.append(loft("glass", ring_b, ring_t, "car_glass", bevel=0.045, segments=2))
+    obs.append(loft("glass", ring_b, ring_t, "car_glass", bevel=0.045, segments=3, subdiv=1))
     # roof panel (paint) with slight overhang
     obs.append(box("roof", ((xt0 + xt1) * 0.5, 0.0, roof - 0.02), ((xt1 - xt0) + 0.10, ht * 2 + 0.06, 0.085),
-                   paint, bevel=0.035, segments=2, smooth=False))
+                   paint, bevel=0.035, segments=3, smooth=False, subdiv=1))
     # A/B/C pillars (paint) over the glass sides
     for py in (-1.0, 1.0):
         for (xa, xc) in ((xt0, xb0), (xt1, xb1)):
@@ -318,7 +323,7 @@ def build_tuk_tuk():
         obs += wheel("wheel_r", (0.95, sy * 0.66, 0.285), 0.285, 0.16)
     # motorbike front: frame, fork, fender, wheel, handlebar, headlight, tank
     obs.append(box("frame", (-0.55, 0.0, 0.66), (0.95, 0.16, 0.12), "car_trim", bevel=0.03, segments=2))
-    obs.append(box("cowl", (-0.82, 0.0, 0.84), (0.50, 0.36, 0.40), paint, bevel=0.07, segments=3))
+    obs.append(box("cowl", (-0.82, 0.0, 0.84), (0.50, 0.36, 0.40), paint, bevel=0.07, segments=3, subdiv=1))
     obs.append(box("leg_shield", (-0.62, 0.0, 1.02), (0.10, 0.44, 0.44), paint, bevel=0.04, segments=2))
     obs.append(box("driver_seat", (-0.15, 0.0, 0.94), (0.52, 0.28, 0.10), "seat_dark", bevel=0.035, segments=2))
     # fork + front wheel
@@ -352,12 +357,12 @@ def build_motorbike(paint="car_paint_red"):
     # frame: step-through body
     obs.append(extrude_profile("frame", [(-0.50, 0.48), (-0.44, 0.80), (-0.10, 0.84), (0.18, 0.74), (0.30, 0.84),
                                          (0.86, 0.86), (0.92, 0.74), (0.88, 0.52), (0.10, 0.42), (-0.30, 0.44)], 0.135,
-                               paint, bevel=0.04, segments=3))
+                               paint, bevel=0.04, segments=3, subdiv=1))
     obs.append(box("seat", (0.42, 0.0, 0.92), (0.78, 0.24, 0.10), "seat_dark", bevel=0.035, segments=2))
     obs.append(box("engine", (0.06, 0.0, 0.42), (0.46, 0.24, 0.22), "car_trim", bevel=0.04, segments=2))
     # fork + handlebar + headlight
     obs.append(box("fork", (-0.54, 0.0, 0.66), (0.055, 0.07, 0.68), "car_chrome", bevel=0.015, segments=1, smooth=False))
-    obs.append(box("cowl", (-0.52, 0.0, 0.96), (0.16, 0.30, 0.34), paint, bevel=0.055, segments=3))
+    obs.append(box("cowl", (-0.52, 0.0, 0.96), (0.16, 0.30, 0.34), paint, bevel=0.055, segments=3, subdiv=1))
     obs.append(box("headlight", (-0.60, 0.0, 0.98), (0.04, 0.17, 0.14), "car_light_front", bevel=0.025, segments=2))
     for sy in (-1.0, 1.0):
         obs.append(box("bar", (-0.50, sy * 0.24, 1.14), (0.04, 0.42, 0.04), "car_chrome", bevel=0.015, segments=1, smooth=False))
