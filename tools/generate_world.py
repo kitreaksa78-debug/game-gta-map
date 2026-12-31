@@ -358,6 +358,7 @@ WALL_TINTS = [
     (1.0, 0.96, 0.88), (0.97, 0.9, 0.78), (0.98, 0.86, 0.72), (0.9, 0.93, 0.96),
     (1.0, 0.88, 0.82), (0.88, 0.95, 0.87), (0.94, 0.94, 0.91), (1.0, 0.94, 0.78),
     (0.86, 0.91, 0.97), (0.98, 0.86, 0.68), (0.93, 0.9, 0.84), (0.82, 0.9, 0.9),
+    (1.0, 0.84, 0.62), (0.8, 0.88, 0.98), (1.0, 0.78, 0.76), (0.8, 0.94, 0.8),
 ]
 TILE_TINTS = [(1.0, 1.0, 1.0), (0.92, 0.88, 0.86), (1.06, 0.98, 0.92), (0.86, 0.82, 0.8), (0.98, 0.92, 0.86)]
 METAL_TINTS = [(0.55, 0.72, 0.92), (0.88, 0.42, 0.34), (0.84, 0.86, 0.9), (0.52, 0.76, 0.64), (0.92, 0.9, 0.82)]
@@ -671,8 +672,9 @@ def add_building(chunks: dict, bi: int, b: dict):
         else:
             wall_strip(base, top, "facade_residential", -base / 3.3, -top / 3.3, u0, u1)
 
-    # ---- windows + AC units on walls (high-detail pass)
-    if style != 3 and top - base > 4.0:
+    # ---- windows on plain concrete walls only: the painted facade tiles already show aligned
+    # windows, frames and AC units, so extra glass quads on them looked doubled and messy
+    if style == 6 and top - base > 4.0:
         for i in range(n):
             a = pts[i]
             q = pts[(i + 1) % n]

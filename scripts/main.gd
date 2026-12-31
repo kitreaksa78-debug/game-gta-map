@@ -44,6 +44,11 @@ var _look_last: Vector2 = Vector2.ZERO
 var _night: float = 0.0
 var _time_index: int = 0
 var _quality_low: bool = false
+var _quality_manual: bool = false
+var _quality_grace: float = 9.0
+var _auto_restores_left: int = 1
+var _strikes_low_fps: int = 0
+var _strikes_high_fps: int = 0
 var _fps_timer: float = 0.0
 var _fps_frames: int = 0
 var _fps: float = 60.0
@@ -97,6 +102,8 @@ func _ready() -> void:
 	hud.name = "HUD"
 	add_child(hud)
 	hud.setup(self, map_data, dest_specs)
+	_load_settings()
+	_set_quality(_quality_low)
 	set_time(TIME_PRESETS[_time_index]["hour"] as float)
 	hud.set_time_label(TIME_PRESETS[_time_index]["label"] as String)
 	hud.set_quality_label(_quality_text())
@@ -262,22 +269,76 @@ func _quality_text() -> String:
 	return "ទាប Low" if _quality_low else "ខ្ពស់ High"
 
 func toggle_quality() -> void:
+	_quality_manual = true
+	_auto_restores_left = 1
+	_strikes_low_fps = 0
+	_strikes_high_fps = 0
 	_set_quality(not _quality_low)
+	_save_settings()
 	hud.set_quality_label(_quality_text())
 	hud.show_message("គុណភាព · " + _quality_text(), 2.0)
+
+func _settings_path() -> String:
+	return "user://ksm_settings.cfg"
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(_settings_path()) == OK:
+		_quality_low = bool(cf.get_value("video", "quality_low", false))
+		_quality_manual = bool(cf.get_value("video", "quality_manual", false))
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("video", "quality_low", _quality_low)
+	cf.set_value("video", "quality_manual", _quality_manual)
+	cf.save(_settings_path())
 
 func _set_quality(low: bool) -> void:
 	_quality_low = low
 	if world != null:
 		world.set_quality(low)
 	if landmark_builder != null:
-		landmark_builder.set_visibility(1350.0 if low else 2000.0)
+		landmark_builder.set_visibility(1400.0 if low else 2400.0)
 	if camera != null:
-		camera.far = 2600.0 if low else 5200.0
+		camera.far = 2800.0 if low else 5600.0
 	if sun != null:
 		sun.shadow_enabled = (not low) and _sun_sy > 0.03
+		sun.directional_shadow_max_distance = 95.0 if low else 175.0
+	RenderingServer.directional_shadow_atlas_set_size(1024 if low else 2048, true)
+	var vp := get_viewport()
+	if vp != null:
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low else Viewport.SCREEN_SPACE_AA_FXAA
 	if hud != null:
 		hud.set_quality_label(_quality_text())
+
+func _auto_adjust_quality() -> void:
+	# Only a clear, sustained frame-rate drop may lower the quality. High stays the default and
+	# the game never flip-flops between the two levels.
+	if _quality_manual or _quality_grace > 0.0:
+		return
+	if not _quality_low:
+		if _fps < 20.0:
+			_strikes_low_fps += 1
+		else:
+			_strikes_low_fps = 0
+		if _strikes_low_fps >= 2:
+			_strikes_low_fps = 0
+			_strikes_high_fps = 0
+			_set_quality(true)
+			_quality_grace = 4.0
+			hud.show_message("FPS ទាប · បញ្ចុះគុណភាព / Low FPS: quality reduced", 3.0)
+	else:
+		if _fps > 44.0 and _auto_restores_left > 0:
+			_strikes_high_fps += 1
+		else:
+			_strikes_high_fps = 0
+		if _strikes_high_fps >= 3:
+			_strikes_high_fps = 0
+			_strikes_low_fps = 0
+			_auto_restores_left -= 1
+			_quality_grace = 6.0
+			_set_quality(false)
+			hud.show_message("FPS ល្អ · បង្កើនគុណភាព / Quality restored", 2.5)
 
 # ------------------------------------------------------------------ camera + player + route visuals
 func _setup_camera() -> void:
@@ -551,18 +612,15 @@ func _process(delta: float) -> void:
 		var sc := 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) * 0.004)
 		beacon.scale = Vector3(sc, 1.0, sc)
 
+	if _quality_grace > 0.0:
+		_quality_grace -= delta
 	_fps_timer += delta
 	_fps_frames += 1
 	if _fps_timer >= 2.0:
 		_fps = float(_fps_frames) / _fps_timer
 		_fps_timer = 0.0
 		_fps_frames = 0
-		if _fps < 22.0 and not _quality_low:
-			_set_quality(true)
-			hud.show_message("FPS ទាប · បានបញ្ចុះគុណភាព / Low FPS: quality reduced", 3.0)
-		elif _fps > 46.0 and _quality_low:
-			_set_quality(false)
-			hud.show_message("FPS ល្អ · បានបង្កើនគុណភាព / Quality restored", 2.5)
+		_auto_adjust_quality()
 
 	hud.update_hud(Vector2(walker.position.x, walker.position.z), walker.yaw, route_points, active_dest,
 		int(round(_fps)), _quality_text())
@@ -798,10 +856,60 @@ func _run_smoke_test() -> void:
 	_check(not is_night(), "day mode active at 15:30", fails, notes)
 
 	# --- quality switching
+	_check(not _quality_low and _quality_text() == "ខ្ពស់ High", "default quality is High (%s)" % _quality_text(), fails, notes)
 	_set_quality(true)
 	_check(world._city_range < 1300.0, "low quality culls city range %.0f" % world._city_range, fails, notes)
+	_check(get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "low quality disables FXAA", fails, notes)
 	_set_quality(false)
 	_check(world._city_range > 1400.0, "high quality restores city range %.0f" % world._city_range, fails, notes)
+	_check(get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA, "high quality enables FXAA", fails, notes)
+	_check(sun.shadow_enabled and sun.directional_shadow_max_distance > 150.0, "high quality sun shadows %.0f m" % sun.directional_shadow_max_distance, fails, notes)
+	# auto-quality must not flip-flop: High -> Low only after 2 slow windows, one automatic
+	# retry when Low is fast, and if High is slow again Low stays for good
+	_quality_manual = false
+	_auto_restores_left = 1
+	_strikes_low_fps = 0
+	_strikes_high_fps = 0
+	_quality_grace = 0.0
+	_set_quality(false)
+	_fps = 51.0
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_check(not _quality_low, "healthy 51 FPS keeps High", fails, notes)
+	_fps = 12.0
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_check(_quality_low, "auto quality drops to Low after 2 slow windows", fails, notes)
+	_quality_grace = 0.0
+	_fps = 51.0
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_check(not _quality_low and _auto_restores_left == 0, "auto quality restores High once when Low is fast", fails, notes)
+	_quality_grace = 0.0
+	_fps = 12.0
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_check(_quality_low, "auto quality returns to Low when High is slow again", fails, notes)
+	_quality_grace = 0.0
+	_fps = 55.0
+	_strikes_high_fps = 0
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_auto_adjust_quality()
+	_check(_quality_low, "auto quality stops restoring after failed retry (no flip-flop)", fails, notes)
+	toggle_quality()
+	_check(not _quality_low and _quality_manual, "manual toggle selects High and locks auto", fails, notes)
+	toggle_quality()
+	_check(_quality_low and _quality_manual, "manual toggle selects Low and locks auto", fails, notes)
+	toggle_quality()
+	_check(not _quality_low, "manual toggle back to High", fails, notes)
+	_quality_manual = false
+	_quality_grace = 0.0
+	_strikes_low_fps = 0
+	_strikes_high_fps = 0
 
 	# --- model resources loadable
 	for pth in ["res://assets/models/character/explorer.glb", "res://assets/models/landmarks/golden_lions.glb",

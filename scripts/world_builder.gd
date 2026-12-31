@@ -161,8 +161,8 @@ func _add_prop_source(path: String, cells: Dictionary) -> void:
 		(cells[key]["list"] as Array).append(inst)
 
 func set_quality(low: bool) -> void:
-	_city_range = 1100.0 if low else 1500.0
-	_prop_range = 760.0 if low else 1050.0
+	_city_range = 1100.0 if low else 1800.0
+	_prop_range = 760.0 if low else 1300.0
 	for n in city_nodes:
 		KModelLib.set_visibility_range(n, _city_range, 160.0)
 	for n in prop_nodes:

@@ -26,10 +26,10 @@ Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville
 | **ម៉ោង** = 16:36 / 17:48 / 21:00 / 08:30 · **គុណភាព** = ខ្ពស់/ទាប | ដូចគ្នា |
 
 ពេលចុច GO ហ្គេមគូរផ្លូវពណ៌ខៀវតាមផ្លូវពិត ដាក់បង្គោលពន្លឺនៅគោលដៅ និងបង្ហាញចម្ងាយលើ HUD និង
-minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេមបញ្ចុះគុណភាពស្វ័យប្រវត្តិ (បិទស្រមោល បន្ថយចម្ងាយមើល)។
+minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដើម (ស្រមោលថ្ងៃ FXAA ចម្ងាយមើល ១.៨ គ.ម)។ ហ្គេមបញ្ចុះទៅ **ទាប Low** តែពេល FPS ធ្លាក់ក្រោម ២០ ជាប់គ្នា ២ ដងប៉ុណ្ណោះ ហើយបង្កើនត្រឡប់មកខ្ពស់វិញបានតែ ១ ដងប៉ុណ្ណោះ (មិនលោតទៅមក)។ បើចុចប៊ូតុងគុណភាពដោយដៃ ជម្រើសនោះត្រូវបានរក្សាទុក។
 
 ## ទាញ APK សម្រាប់ទូរស័ព្ទ Android · Install the Android APK
-**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (58 MB, arm64-v8a, Android 7.0+, landscape)
+**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (61 MB, arm64-v8a, Android 7.0+, landscape)
 - ទាញយកលើទូរស័ព្ទ realme ដោយបើក link នេះ៖
   `https://github.com/kitreaksa78-debug/game-gta-map/raw/main/build/KampongSomExplorer.apk`
 - បន្ទាប់មកបើក File Manager → Downloads → ចុចលើ `KampongSomExplorer.apk` → **Install**។
@@ -38,8 +38,20 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.6 (versionCode 7); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.7 (versionCode 8); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.7 · What's new in 1.0.7 (quality fix + cleaner facades)
+- **ជួសជុលបញ្ហាគុណភាព "Low"**៖ កាលពីមុនហ្គេមលោត Low/High ទៅមក ហើយជាប់នៅ Low ទោះ FPS ៥១។ ឥឡូវ៖ ខ្ពស់ High ជាលំនាំដើម;
+  បញ្ចុះ Low តែពេល FPS < ២០ ជាប់គ្នា ២ ដង (ចាប់ពី ៩ វិនាទីបន្ទាប់ពីបើក) ហើយសាកត្រឡប់ High បានតែ ១ ដងប៉ុណ្ណោះ;
+  បើចុចប៊ូតុងគុណភាពដោយដៃ ជម្រើសត្រូវរក្សាទុកក្នុង `user://ksm_settings.cfg`។
+- **គុណភាពខ្ពស់ប្រសើរជាងមុន**៖ FXAA (បន្ទាប់បន្សំគែម), ស្រមោលព្រះអាទិត្យចម្ងាយ ១៣០ → ១៧៥ ម,
+  city view ១,៥០០ → ១,៨០០ ម, props ១,០៥០ → ១,៣០០ ម, landmarks ២,០០០ → ២,៤០០ ម; Low បន្ថយស្រមោល atlas ១០២៤។
+- **ជញ្ជាំងអគារស្អាតជាងមុន**៖ ដកបន្ទះកញ្ចក់បង្អួចដែលដាក់បន្ថែមលើ facade texture (មិនត្រូវគ្នា មើលទៅធ្វើបន្ទាត់ពីរ)
+  — បង្អួច/ក្រប/AC ក្នុង texture ត្រូវគ្នាជាជួរ; + ពណ៌អគារ ១២ → ១៦ (លឿង ខៀវ ផ្កាឈូក បៃតង); city tris ៩៣៥k → ៤៤៧k, ទំហំ ១៤១ → ៧១ MB (ផ្ទុកលឿនជាង)។
+  ពពកលើមេឃច្រើនជាងបន្តិច (cloud_cover 0.52 → 0.6)។
+- **មិនទាន់បានឃើញរូបភាពថ្មី**៖ VM គ្មាន GPU/browser ដូច្នេះមិនបានថតអេក្រង់ទេ; ពិនិត្យដោយ smoke test និង headless import ប៉ុណ្ណោះ។
+  មិនប្រើរូបថត Google (កម្មសិទ្ធិ) — អគារ/landmark នៅតែជា procedural ពី OSM។
 
 ### អ្វីថ្មីក្នុង 1.0.6 · What's new in 1.0.6 (NPC pedestrians, weapons/items, shop fronts)
 - **NPC ដើរតាមផ្លូវ ៣៦ នាក់** — C++ ថ្មី `tools/cpp/ksm_npc.cpp` ជ្រើសផ្លូវពី road samples ពិត ២៣៧,៣៤៦ ចំណុច
