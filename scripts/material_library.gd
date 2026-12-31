@@ -132,6 +132,31 @@ static func build() -> void:
 	mats["thatch"] = _std({"color": Color(0.68, 0.58, 0.36, 1.0), "rough": 0.95})
 	mats["marble"] = _std({"color": Color(0.9, 0.89, 0.85, 1.0), "rough": 0.35, "spec": 0.5})
 
+	# ---------------- vehicles (Blender-authored GLB models: tools/blender/build_vehicles.py)
+	var car_mats := {
+		"car_paint_white": [Color(0.92, 0.92, 0.90), 0.35, 0.28],
+		"car_paint_red": [Color(0.72, 0.07, 0.06), 0.40, 0.26],
+		"car_paint_silver": [Color(0.62, 0.64, 0.67), 0.75, 0.30],
+		"car_paint_blue": [Color(0.07, 0.21, 0.55), 0.40, 0.26],
+		"car_paint_black": [Color(0.035, 0.035, 0.04), 0.45, 0.24],
+		"car_paint_yellow": [Color(0.93, 0.70, 0.08), 0.40, 0.28],
+		"car_glass": [Color(0.03, 0.05, 0.08), 0.55, 0.06],
+		"car_tire": [Color(0.04, 0.04, 0.043), 0.0, 0.92],
+		"car_chrome": [Color(0.82, 0.84, 0.87), 0.95, 0.14],
+		"car_trim": [Color(0.075, 0.075, 0.08), 0.0, 0.62],
+		"plate_white": [Color(0.92, 0.92, 0.88), 0.0, 0.5],
+		"tuk_canopy_red": [Color(0.72, 0.10, 0.09), 0.0, 0.75],
+		"tuk_canopy_blue": [Color(0.08, 0.28, 0.62), 0.0, 0.75],
+		"seat_dark": [Color(0.11, 0.095, 0.08), 0.0, 0.8],
+	}
+	for k in car_mats:
+		var cd: Array = car_mats[k]
+		mats[k] = _std({"color": cd[0], "metal": cd[1], "rough": cd[2], "vcol": false, "spec": 0.6})
+	mats["car_light_front"] = _std({"color": Color(0.95, 0.94, 0.86), "rough": 0.15, "vcol": false,
+		"emission": Color(1.0, 0.95, 0.82), "emission_energy": 1.4})
+	mats["car_light_rear"] = _std({"color": Color(0.6, 0.04, 0.03), "rough": 0.2, "vcol": false,
+		"emission": Color(1.0, 0.08, 0.05), "emission_energy": 1.6})
+
 	# ---------------- water
 	mats["water_inland"] = _water(Color(0.14, 0.4, 0.4, 0.88), 0.06, 0.2)
 	mats["water"] = _water(Color(0.1, 0.34, 0.42, 0.9), 0.06, 0.2)

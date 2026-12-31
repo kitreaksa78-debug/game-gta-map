@@ -872,6 +872,46 @@ def build_props():
             return False
         return True
 
+    # ---------------- export kerb samples + hotspots for the C++ map compiler (tools/cpp/ksm_map.cpp)
+    build_dir = ROOT / "tools" / "build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    n_samples = 0
+    with open(build_dir / "road_samples.txt", "w", encoding="utf-8") as fh:
+        fh.write("# x z y tx tz cls off freeL freeR\n")
+        for rd in MAP["roads"]:
+            cls = int(rd["cls"])
+            pts = rd["pts"]
+            if cls > 2 or len(pts) < 2:
+                continue
+            off = ROAD_WIDTH[cls] * 0.5 + 0.35
+            for k in range(len(pts) - 1):
+                ax, az = float(pts[k][0]), float(pts[k][1])
+                bx, bz = float(pts[k + 1][0]), float(pts[k + 1][1])
+                dx, dz = bx - ax, bz - az
+                seg = math.hypot(dx, dz)
+                if seg < 2.0:
+                    continue
+                tx, tz = dx / seg, dz / seg
+                nx, nz = -tz, tx
+                d = 2.0
+                while d <= seg - 1.0:
+                    px, pz = ax + tx * d, az + tz * d
+                    lx, lz = px + nx * off, pz + nz * off
+                    rx, rz = px - nx * off, pz - nz * off
+                    fl = 1 if free(lx, lz, 0.9, 0.75) else 0
+                    fr = 1 if free(rx, rz, 0.9, 0.75) else 0
+                    if fl or fr:
+                        fh.write(f"{px:.2f} {pz:.2f} {ground_y(px, pz):.2f} {tx:.4f} {tz:.4f} {cls} {off:.2f} {fl} {fr}\n")
+                        n_samples += 1
+                    d += 4.0
+    print(f"[props] road samples for C++ compiler: {n_samples}")
+    hot_words = ("Roundabout", "Beach", "Night Market", "Downtown", "Monument", "Pier", "Port", "Market", "Bus Station", "Ferry")
+    with open(build_dir / "hotspots.txt", "w", encoding="utf-8") as fh:
+        fh.write("# x z radius weight\n")
+        for lm in json.loads(LM_JSON.read_text(encoding="utf-8")):
+            if any(w_ in lm["name"] for w_ in hot_words):
+                fh.write(f"{float(lm['x']):.2f} {float(lm['z']):.2f} 170.0 6.0\n")
+
     beach_shapes = []
     for b in MAP["beaches"]:
         pts = [(float(p[0]), float(p[1])) for p in b["pts"]]
@@ -1311,6 +1351,22 @@ def build_props():
                 add(["bush_a", "bush_b", "fern_cluster"][k % 3], px, pz, float(rng.uniform(0, 6.28)), float(rng.uniform(0.7, 1.0)))
                 n_island += 1
     print(f"[props] roundabout island plants: {n_island}")
+
+    # ---------------- parked vehicles placed by the C++ map compiler (tools/cpp/ksm_map)
+    veh_path = ROOT / "assets" / "map" / "vehicles.json"
+    if veh_path.exists():
+        try:
+            veh = json.loads(veh_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            print(f"[props] WARNING: vehicles.json unreadable: {exc}")
+            veh = {"instances": []}
+        n_veh = 0
+        for item in veh.get("instances", []):
+            name, vx, vy, vz, vyaw, vsc = item
+            instances.setdefault(str(name), []).append([round(float(vx), 2), round(float(vy), 2), round(float(vz), 2),
+                                                         round(float(vyaw), 3), round(float(vsc), 3)])
+            n_veh += 1
+        print(f"[props] vehicles from C++ map compiler: {n_veh}")
 
     # ---------------- write props.json
     models = sorted(instances.keys())

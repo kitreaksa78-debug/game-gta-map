@@ -311,6 +311,14 @@ func _setup_player() -> void:
 					start_pos = sinfo["pos"]
 					start_dir = sinfo["dir"]
 					start_yaw = atan2(-start_dir.x, -start_dir.y)
+		elif arg.begins_with("--at="):
+			var parts := arg.substr(5).split(",")
+			if parts.size() == 2:
+				start_pos = Vector2(float(parts[0]), float(parts[1]))
+				var sinfo2 := map_data.nearest_road_point(start_pos.x, start_pos.y, 60.0)
+				if not sinfo2.is_empty():
+					start_dir = sinfo2["dir"]
+					start_yaw = atan2(-start_dir.x, -start_dir.y)
 		elif arg.begins_with("--hour="):
 			var hh := clampf(float(arg.substr(7)), 0.0, 24.0)
 			TIME_PRESETS[0]["hour"] = hh

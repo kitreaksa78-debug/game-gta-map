@@ -38,8 +38,20 @@ minimap។ ពេល FPS ធ្លាក់ក្រោម ២២ ហ្គេ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.2 (versionCode 3); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.3 (versionCode 4); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.3 · What's new in 1.0.3 (Blender + C++ content pipeline, parked vehicles)
+- **យានជំនិះចំណតថ្មី ១១ ម៉ូដែល** គូរដោយ **Blender 4.2** (headless Python, `tools/blender/build_vehicles.py`):
+  រថយន្តសេដង់ ៣ពណ៌, hatchback, SUV ៣ពណ៌, pickup ២ពណ៌, **តុកតុក**, ម៉ូតូ — សរុប ~49,000 triangles,
+  bevel + smooth shading, 8–10 material ក្នុងមួយម៉ូដែល, export ជា `.glb` (glTF 2.0)។
+- **កម្មវិធី C++ (`tools/cpp/ksm_map.cpp`, C++17 គ្មាន library ក្រៅ)** ជាអ្នករៀបចំផែនទី:
+  អានគំរូផ្លូវ ២៣៧,៣៤៦ ពី Python + hotspots ១៨, ជ្រើសចំណតរថយន្ត **៨២០** កន្លែង
+  (គម្លាតអប្បបរមា ៥.២ ម, ងាប់ទៅតាមផ្លូវធំ/ទីតាំងមនុស្សច្រើន), ពិនិត្យ GLB (container parser:
+  accessors/materials/triangles) ហើយសរសេរ `assets/map/vehicles.json` និង `assets/map/models_index.json`។
+  Godot load GLB ទាំងនោះចូល MultiMesh ជា cell 1.6 គ.ម (props សរុប ៣,៥២៦ → **៤,៣៤៦** instances, ៣៨ ម៉ូដែល)។
+- **dev**: `--at=<x>,<z>` ដើម្បី spawn ត្រង់ចំណុចណាមួយ (Web: `?at=-933.4,-1395.5&hour=16.6&face=0`)។
+- **នៅខ្វះ**: រថយន្តឈប់ស្ងាត់ (មិនមានបើកបរ/ចរាចរណ៍), គ្មានកាំភ្លើង/បេសកកម្ម; រូបរាងយានយន្តជា low-poly មិនដល់កម្រិត GTA V។
 
 ### អ្វីថ្មីក្នុង 1.0.2 · What's new in 1.0.2 (visual upgrade)
 - **រូបរាងស្រស់ស្អាតជាងមុន**: មេឃថ្ងៃ/ថ្ងៃលិច/យប់ថ្មី (ពពកមានពន្លឺ និងស្រមោល, ផ្កាយ, ព្រះចន្ទ),
@@ -95,12 +107,14 @@ godot --headless --path . --export-release "Android" build/KampongSomExplorer.ap
   - `assets/models/props/` — 32 ម៉ូដែល (ដើមឈើ/ដូង/ចេក/កោះ, ឆ័ត្រឆ្នេរ, គ្រែ, ទូក, ចង្កៀងផ្លូវ, តូបលក់ដូរ…)
   - `assets/models/character/explorer.glb` — តួអង្គមានឆ្អឹង (Torso/Head/ArmL/ArmR/LegL/LegR/Backpack)
     ដើរ/រត់មានចលនាដៃជើង
-  - `assets/map/props.json` — 3,526 prop instances ដាក់តាមឆ្នេរ/ផ្លូវ/សួន/សមុទ្រ (MultiMesh ជា cell 1.6 គ.ម)។
+  - `assets/map/props.json` — 4,346 prop instances (ដើមឈើ/ឆ័ត្រ/ទូក + យានជំនិះចំណត ៨២០) ដាក់តាមឆ្នេរ/ផ្លូវ/សួន/សមុទ្រ (MultiMesh ជា cell 1.6 គ.ម)។
+  - `assets/map/vehicles.json`, `assets/map/models_index.json` — បង្កើតដោយ C++ `tools/cpp/ksm_map`។
+  - `assets/models/props/{car_*,tuk_tuk,motorbike}.glb` — គូរដោយ Blender (`tools/blender/build_vehicles.py`)។
 - **រូបភាព**: 44 texture PNG procedural + normal maps (`assets/textures/`), 6 shaders:
   sky (មេឃថ្ងៃលិច/ថ្ងៃ/យប់ + ពពកមានពន្លឺ + ផ្កាយ/ព្រះចន្ទ), ocean (រលក/ឆ្លុះមេឃ/ពន្លឺព្រះអាទិត្យ/ពពុះឆ្នេរ),
   terrain (sand/grass/rock/forest blend + macro noise), glass tower (ឆ្លុះមេឃ + បង្អួចភ្លឺពេលយប់),
   foliage (ស្លឹក alpha + ខ្យល់), vignette។
-- **ជម្រើសសាកល្បង (dev)**: `--spawn=<ឈ្មោះគោលដៅ>` `--hour=<0..24>` `--face=<ដឺក្រេ>` `--yaw=<ដឺក្រេ>`
+- **ជម្រើសសាកល្បង (dev)**: `--spawn=<ឈ្មោះគោលដៅ>` `--at=<x>,<z>` `--hour=<0..24>` `--face=<ដឺក្រេ>` `--yaw=<ដឺក្រេ>`
   (លើ Web ប្រើ `?spawn=Sokha%20Beach&hour=17.6&face=135`)។
 - **ប្រព័ន្ធ**: A* លើក្រាហ្វ 28,172 nodes / 30,817 edges (ផ្លូវគ្រប់ class រួម footpath),
   walker ដើរតាមកម្ពស់ដី + ហាមសមុទ្រ/អគារ/ទឹក, កាមេរ៉ា 3rd person, minimap radar,
@@ -114,7 +128,8 @@ scripts/    main, map_data, material_library, model_lib, world_builder, landmark
 shaders/    sky, ocean, terrain, glass_tower, foliage, vignette
 assets/     map/, textures/, models/{world,city,landmarks,props,character}/, fonts/
 tools/      extract_map.py, generate_textures.py, glb_writer.py, generate_props.py,
-            generate_character.py, generate_landmarks.py, generate_world.py, optimize_imports.py
+            generate_character.py, generate_landmarks.py, generate_world.py, optimize_imports.py,
+            blender/build_vehicles.py (Blender artist step), cpp/ksm_map.cpp (C++ map compiler)
 ```
 
 ## សាងសង់ឡើងវិញ · Rebuild pipeline (Python 3 + numpy, Pillow, scipy, shapely, osmium)
@@ -124,7 +139,11 @@ python3 tools/generate_textures.py                   # 44 PNG textures + coast m
 python3 tools/generate_props.py                      # 32 prop GLBs
 python3 tools/generate_character.py                  # explorer.glb
 python3 tools/generate_landmarks.py                  # 19 hero landmark GLBs
-python3 tools/generate_world.py                      # terrain + 128 city chunks + props.json
+blender -b -P tools/blender/build_vehicles.py        # 11 vehicle GLBs (Blender 4.2 LTS)
+g++ -O2 -std=c++17 tools/cpp/ksm_map.cpp -o tools/cpp/ksm_map
+python3 tools/generate_world.py                      # terrain + 129 city chunks + kerb samples
+./tools/cpp/ksm_map                                  # → vehicles.json + models_index.json
+python3 -c "import sys; sys.path.insert(0,'tools'); import generate_world as g; g.build_props()"   # merge vehicles → props.json
 python3 tools/optimize_imports.py                    # after first `godot --import`
 godot --headless --path . --import                   # re-import with mobile VRAM textures + LODs
 godot --headless --path . -- --smoke-test
