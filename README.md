@@ -40,8 +40,23 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.9 (versionCode 10); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.10 (versionCode 11); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### លេងក្នុង Browser ដោយមិនដំឡើង APK (Web build)
+- Export: `../tc/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --export-release "Web" build/web/index.html`
+- រត់ server: `cd build/web && python3 -m http.server 3000 --bind 0.0.0.0` ហើយបើកក្នុង browser (ទូរស័ព្ទ ឬកុំព្យូទ័រ)។
+- បញ្ចូល parameter បានដូច Android: `?at=-1902,1767&hour=16.6&face=0` ឬ `?spawn=Sokha%20Beach`។
+- ដំណើរការលើ WebGL 2 (GL Compatibility) — ត្រូវការ Internet តែពេលផ្ទុកដំបូង (index.pck ៣៧ MB + index.wasm ៣២ MB)។
+
+### អ្វីថ្មីក្នុង 1.0.10 · What's new in 1.0.10 (real OSM place signs + web playable build)
+- **ស្លាកឈ្មោះកន្លែងពិតពី OSM ៣៣៨ កន្លែង** (`tools/generate_pois.py` → `assets/map/pois.json`, Overpass API, ODbL):
+  សណ្ឋាគារ ១១០, ភោជនីយដ្ឋាន/ហាងកាហ្វេ ៧៧, ហាង ៥៤, សេវាកម្ម (សាលា មន្ទីរពេទ្យ វត្ត ចតរថយន្តក្រុង…) ៤៩,
+  ធនាគារ/ATM ៣២, សាំង ១៦។ បង្ហាញជា Label3D ពណ៌តាមប្រភេទក្នុង `scripts/landmark_builder.gd` (`_add_poi_labels`), ចម្ងាយ ២៣០ ម;
+  ឈ្មោះខ្មែរ (`name:km`) បង្ហាញបន្ទាត់ទី ២ បើ OSM មាន។ ឈ្មោះដែលមានលើអគារ OSM រួចហើយ មិនបង្ហាញជាពីរទេ។
+- **លេងក្នុង Browser បាន** (Web export, GL Compatibility) — សូមមើលផ្នែកខាងលើ។ ពិនិត្យដោយបើកក្នុង Chromium ពិត៖ ហ្គេមផ្ទុកបាន, ឃើញរង្វង់មូលតោពីរ និងស្លាក "Coolabah" ក្នុងហ្គេម;
+  មិនបានវាស់ FPS លើទូរស័ព្ទ។
+- **ដែនកំណត់**៖ អគារ និងទីតាំងនៅតែជា procedural ពី OSM (footprint/ផ្លូវ/ឈ្មោះពិត) — មិនមែនម៉ូដែល 3D ដូចរូបថតទេ។
 
 ### អ្វីថ្មីក្នុង 1.0.9 · What's new in 1.0.9 (taller, less boxy buildings)
 - **អគារខ្ពស់ជាងមុន** (`tools/generate_world.py` → `_tall_height`): អគារកញ្ចក់ (tower) ខ្ពស់ដល់ ១២២ ម,

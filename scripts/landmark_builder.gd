@@ -45,14 +45,58 @@ func build(map_data: KMapData, landmarks: Array) -> void:
 			"dest": bool(lm.get("dest", false)), "node": node, "x": x, "z": z,
 		})
 	_add_building_labels(map_data)
+	_add_poi_labels(map_data)
 
-## Floating name signs above real OSM buildings that carry a name (banks, hotels, shops...).
-func _add_building_labels(map_data: KMapData) -> void:
+func _sign_font() -> FontFile:
 	var f := load("res://assets/fonts/NotoSans-Regular.ttf") as FontFile
 	var kh := load("res://assets/fonts/NotoSansKhmer.ttf") as Font
 	if f != null and kh != null:
 		var fb: Array[Font] = [kh]
 		f.fallbacks = fb
+	return f
+
+## Real named places from OpenStreetMap (hotels, restaurants, banks, shops, markets, temples...)
+## with Khmer names where OSM has them. Shown as coloured in-world signs near the player.
+func _add_poi_labels(map_data: KMapData) -> void:
+	var txt := FileAccess.get_file_as_string("res://assets/map/pois.json")
+	var parsed = JSON.parse_string(txt)
+	if not (parsed is Array):
+		return
+	var f := _sign_font()
+	var known := {}
+	for b in map_data.buildings:
+		var bn := str(b.get("name", "")).strip_edges().to_lower()
+		if bn != "":
+			known[bn] = true
+	for p in parsed:
+		var nm := str(p.get("name", "")).strip_edges()
+		if nm.length() < 2 or _has_cjk(nm) or known.has(nm.to_lower()):
+			continue
+		var x := float(p["x"])
+		var z := float(p["z"])
+		var km := str(p.get("name_km", "")).strip_edges()
+		var lbl := Label3D.new()
+		lbl.text = nm if km == "" else nm + "\n" + km
+		if f != null:
+			lbl.font = f
+		lbl.font_size = 40
+		lbl.pixel_size = 0.0135
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.outline_size = 12
+		lbl.outline_modulate = Color(0.03, 0.04, 0.06, 0.95)
+		var col := Color(str(p.get("col", "ffffff")))
+		lbl.modulate = col
+		var top := map_data.ground_y(x, z) + 2.6 + minf(float(p.get("h", 0.0)), 30.0)
+		lbl.position = Vector3(x, top, z)
+		lbl.visibility_range_end = 230.0
+		lbl.visibility_range_end_margin = 25.0
+		lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lbl)
+		name_labels.append(lbl)
+
+## Floating name signs above real OSM buildings that carry a name (banks, hotels, shops...).
+func _add_building_labels(map_data: KMapData) -> void:
+	var f := _sign_font()
 	for b in map_data.buildings:
 		var nm := str(b.get("name", "")).strip_edges()
 		if nm == "" or nm.length() < 2:
