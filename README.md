@@ -40,8 +40,21 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.10 (versionCode 11); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.11 (versionCode 12); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.11 · What's new in 1.0.11 (buildings built in C++, not Python)
+- **ផ្ទះ និងអគារបង្កើតដោយ C++** ថ្មី `tools/cpp/ksm_city.cpp` (C++17 គ្មាន library ក្រៅ, GLB writer ផ្ទាល់ខ្លួន):
+  `g++ -O2 -std=c++17 tools/cpp/ksm_city.cpp -o tools/cpp/ksm_city && ./tools/cpp/ksm_city` → ២,៦៩៩ អគារ → ៥៤ chunks
+  `assets/models/buildings/bld_<cx>_<cz>.glb` (១២២,៥០៩ tris, ១៩.៤៨ MB, ~០.២ វិនាទី)។
+  មាន: bevel ជ្រុង, podium + ប៉ម setback, ប៉មមូល ១៦ ជ្រុង, ជញ្ជាំងតាម style, បង្អួច/sill/AC, balcony,
+  ដំបូលរាប/ជម្រាល, parapet, rooftop block, antenna។
+- **Python ឈប់បង្កើតអគារ**: ដក `add_building` និង helpers ចេញពី `tools/generate_world.py`; វាបង្កើតតែផ្លូវ/ខ្សាច់/ទឹក/overlay
+  (១២៩ chunks, ៣៦៩,៩៣៤ tris, ៥៨.១៧ MB) ហើយ `write_manifest()` បន្ថែម key `buildings`។
+- **Godot**: `scripts/world_builder.gd` ផ្ទុក `assets/models/buildings` ចូល `city_nodes` ជាមួយ visibility range ដូច city chunks
+  (smoke test: ១៨៣ city chunks, ២,៦៩៩ អគារ, `SMOKE_TEST_PASS`)។
+- **ដែនកំណត់**: រូបភាព poster ជា render សិល្បៈ (អគារ/ទីតាំងបែប photoreal) — ហ្គេមនេះនៅតែជា GL Compatibility ពី OSM footprint + DEM,
+  មិនមែន ១០០% ដូចរូបភាពទេ។
 
 ### លេងក្នុង Browser ដោយមិនដំឡើង APK (Web build)
 - Export: `../tc/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --export-release "Web" build/web/index.html`

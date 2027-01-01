@@ -1,7 +1,7 @@
 class_name KWorldBuilder
 extends Node3D
-## Builds the environment: DEM terrain chunks, 128 city GLB chunks (roads + buildings +
-## overlays), scattered prop MultiMeshes, and the shader ocean around the coast.
+## Builds the environment: DEM terrain chunks, city GLB chunks (roads + overlays +
+## C++-generated buildings), scattered prop MultiMeshes, and the shader ocean.
 
 const PROP_CELL := 1600.0
 
@@ -85,16 +85,21 @@ func _build_terrain() -> void:
 		terrain_nodes.append(node)
 
 func _build_city() -> void:
-	var dir_path := "res://assets/models/city"
-	for f in _list_glbs(dir_path, "city"):
-		var node := KModelLib.instantiate(dir_path + "/" + f, true)
-		if node == null:
-			continue
-		node.name = "C_" + f.get_basename()
-		KModelLib.set_shadows(node, true)
-		KModelLib.set_visibility_range(node, _city_range, 160.0)
-		add_child(node)
-		city_nodes.append(node)
+	# Roads + overlays (tools/generate_world.py) and buildings (C++ tools/cpp/ksm_city.cpp).
+	for f in _list_glbs("res://assets/models/city", "city"):
+		_add_city_chunk("res://assets/models/city", "C_", str(f))
+	for f in _list_glbs("res://assets/models/buildings", "buildings"):
+		_add_city_chunk("res://assets/models/buildings", "B_", str(f))
+
+func _add_city_chunk(dir_path: String, prefix: String, f: String) -> void:
+	var node := KModelLib.instantiate(dir_path + "/" + f, true)
+	if node == null:
+		return
+	node.name = prefix + f.get_basename()
+	KModelLib.set_shadows(node, true)
+	KModelLib.set_visibility_range(node, _city_range, 160.0)
+	add_child(node)
+	city_nodes.append(node)
 
 func _build_props() -> void:
 	# props.json (scattered props + C++ parked vehicles) and details.json (C++ rooftop
