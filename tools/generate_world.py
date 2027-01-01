@@ -601,6 +601,158 @@ def _add_balconies(chunks, key, pts, cx, cz, g, top, style, bi):
             normal=(nx2, 0, nz2), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], color=(1, 1, 1))
 
 
+def _tall_height(h: float, style: int) -> float:
+    """Skyline shaping: busy town styles get taller; towers reach high-rise heights."""
+    if style == 3:
+        return min(h * 1.7 + 8.0, 122.0)
+    if style == 4:
+        return min(h * 1.5 + 4.0, 88.0)
+    if style == 2:
+        return min(h * 1.38 + 2.5, 56.0)
+    if style == 1:
+        return min(h * 1.35 + 1.5, 38.0)
+    if style == 0 and h >= 5.0:
+        return min(h * 1.15 + 0.8, 22.0)
+    return h
+
+
+def chamfer_ring(pts, b: float):
+    """Bevel every corner of a footprint ring (replaces sharp corners with short diagonal walls)."""
+    n = len(pts)
+    if n < 3 or b <= 0.0:
+        return pts
+    out = []
+    for i in range(n):
+        pp = pts[(i - 1) % n]
+        p = pts[i]
+        pn = pts[(i + 1) % n]
+        l1 = math.hypot(p[0] - pp[0], p[1] - pp[1])
+        l2 = math.hypot(pn[0] - p[0], pn[1] - p[1])
+        if l1 < 2.2 * b or l2 < 2.2 * b:
+            out.append(p)
+            continue
+        d1x, d1z = (p[0] - pp[0]) / l1, (p[1] - pp[1]) / l1
+        d2x, d2z = (pn[0] - p[0]) / l2, (pn[1] - p[1]) / l2
+        out.append((p[0] - d1x * b, p[1] - d1z * b))
+        out.append((p[0] + d2x * b, p[1] + d2z * b))
+    return out
+
+
+def _round_ring(poly, segs: int = 16):
+    """Elliptical footprint fitted to the building's minimum rotated rectangle (for round towers)."""
+    try:
+        mrr = poly.minimum_rotated_rectangle
+        cs = list(mrr.exterior.coords)[:4]
+    except Exception:
+        return None
+    if len(cs) < 4:
+        return None
+    l01 = math.hypot(cs[1][0] - cs[0][0], cs[1][1] - cs[0][1])
+    l12 = math.hypot(cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
+    if l01 >= l12:
+        a, b = l01 * 0.5, l12 * 0.5
+        ux, uz = (cs[1][0] - cs[0][0]) / l01, (cs[1][1] - cs[0][1]) / l01
+    else:
+        a, b = l12 * 0.5, l01 * 0.5
+        ux, uz = (cs[2][0] - cs[1][0]) / l12, (cs[2][1] - cs[1][1]) / l12
+    if b < 4.0 or a > b * 2.2:
+        return None
+    a *= 0.92
+    b *= 0.92
+    vx, vz = -uz, ux
+    mcx = (cs[0][0] + cs[2][0]) * 0.5
+    mcz = (cs[0][1] + cs[2][1]) * 0.5
+    out = []
+    for k in range(segs):
+        t = 2.0 * math.pi * k / segs
+        ca, sa = math.cos(t) * a, math.sin(t) * b
+        out.append((mcx + ux * ca + vx * sa, mcz + uz * ca + vz * sa))
+    return out
+
+
+def _wall_ring(chunks: dict, key, ring, cx: float, cz: float, y0: float, y1: float, g: float,
+               style: int, tint) -> None:
+    """Vertical wall band from y0 to y1 around a footprint ring."""
+    n = len(ring)
+    cum = 0.0
+    for i in range(n):
+        a = ring[i]
+        q = ring[(i + 1) % n]
+        ex, ez = q[0] - a[0], q[1] - a[1]
+        ln = math.hypot(ex, ez)
+        if ln < 0.05:
+            continue
+        nx2, nz2 = ez / ln, -ex / ln
+        mx, mz = (a[0] + q[0]) * 0.5, (a[1] + q[1]) * 0.5
+        if (mx - cx) * nx2 + (mz - cz) * nz2 < 0.0:
+            nx2, nz2 = -nx2, -nz2
+        nrm = (nx2, 0.0, nz2)
+        u0 = cum / 4.0
+        u1 = (cum + ln) / 4.0
+        cum += ln
+
+        def wall_strip(ya, yb, mat, v0, v1):
+            surf = get_surf(chunks, key, mat)
+            surf.quad((a[0], ya, a[1]), (q[0], ya, q[1]), (q[0], yb, q[1]), (a[0], yb, a[1]),
+                      normal=nrm, uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], color=tint)
+
+        if style in (1, 2):
+            shop_top = g + 3.6
+            if y0 < shop_top - 0.01:
+                yb = min(y1, shop_top)
+                wall_strip(y0, yb, "shopfront", 1.0 - (y0 - g) / 3.6, 0.0 if y1 >= shop_top else 1.0 - (yb - g) / 3.6)
+            if y1 > shop_top + 0.4:
+                mat = "facade_shophouse" if style == 1 else "facade_residential"
+                ya = max(y0, shop_top)
+                wall_strip(ya, y1, mat, -(ya - shop_top) / 3.3, -(y1 - shop_top) / 3.3)
+        elif style == 3:
+            wall_strip(y0, y1, "glass_tower", -y0 / 4.0, -y1 / 4.0)
+        elif style == 4:
+            wall_strip(y0, y1, "facade_hotel", -y0 / 3.3, -y1 / 3.3)
+        elif style == 5:
+            wall_strip(y0, y1, "facade_industrial", -y0 / 3.5, -y1 / 3.5)
+        elif style == 6:
+            wall_strip(y0, y1, "roof_concrete", -y0 / 3.3, -y1 / 3.3)
+        else:
+            wall_strip(y0, y1, "facade_residential", -y0 / 3.3, -y1 / 3.3)
+
+
+def _flat_cap(chunks: dict, key, ring, y: float, level: float) -> None:
+    """Flat horizontal concrete deck (roof or terrace) over a footprint ring."""
+    tris = earclip(ring)
+    if not tris:
+        return
+    surf = get_surf(chunks, key, "roof_concrete")
+    rcol = (level, level * 0.98, level * 0.94)
+    for (i0, i1, i2) in tris:
+        p0 = (ring[i0][0], y + 0.04, ring[i0][1])
+        p1 = (ring[i1][0], y + 0.04, ring[i1][1])
+        p2 = (ring[i2][0], y + 0.04, ring[i2][1])
+        add_tri_up(surf, p0, p1, p2,
+                   uv=[(ring[i0][0] / 4.0, ring[i0][1] / 4.0), (ring[i1][0] / 4.0, ring[i1][1] / 4.0),
+                       (ring[i2][0] / 4.0, ring[i2][1] / 4.0)], color=rcol)
+
+
+def _parapet(chunks: dict, key, ring, cx: float, cz: float, y: float, ph: float, level: float) -> None:
+    """Low parapet wall around a flat roof edge."""
+    psurf = get_surf(chunks, key, "roof_concrete")
+    n = len(ring)
+    col = (level * 0.9, level * 0.88, level * 0.84)
+    for i in range(n):
+        a = ring[i]
+        q = ring[(i + 1) % n]
+        ex, ez = q[0] - a[0], q[1] - a[1]
+        ln = math.hypot(ex, ez)
+        if ln < 0.05:
+            continue
+        nx2, nz2 = ez / ln, -ex / ln
+        mx, mz = (a[0] + q[0]) * 0.5, (a[1] + q[1]) * 0.5
+        if (mx - cx) * nx2 + (mz - cz) * nz2 < 0:
+            nx2, nz2 = -nx2, -nz2
+        psurf.quad((a[0], y, a[1]), (q[0], y, q[1]), (q[0], y + ph, q[1]), (a[0], y + ph, a[1]),
+                   normal=(nx2, 0, nz2), uvs=[(0, 0), (ln / 2.0, 0), (ln / 2.0, 0.4), (0, 0.4)], color=col)
+
+
 def add_building(chunks: dict, bi: int, b: dict):
     pts = [(float(p[0]), float(p[1])) for p in b["pts"]]
     if len(pts) < 3:
@@ -617,14 +769,43 @@ def add_building(chunks: dict, bi: int, b: dict):
         return
     cx, cz = float(b["cx"]), float(b["cz"])
     g = max(0.62, height_at(cx, cz))
-    top = g + float(b["height"])
+    kind, style, roof, h0 = int(b["kind"]), int(b["style"]), int(b["roof"]), float(b["height"])
+    h = max(h0, _tall_height(h0, style) * (1.0 + 0.12 * (h01(str(bi), 31) - 0.5)))
+    top = g + h
     base = g - 1.6
-    kind, style, roof, h = int(b["kind"]), int(b["style"]), int(b["roof"]), float(b["height"])
     key = chunk_for(cx, cz)
     cycle = 2.0 * math.pi
 
-    # ---- walls
-    cum = 0.0
+    # ---- softened outline: bevel sharp corners so buildings read as real structures, not plain boxes
+    if len(pts) <= 10:
+        bev = min(1.4, max(0.3, 0.055 * math.sqrt(max(abs(poly_area2(pts)), 1.0))))
+        pts = chamfer_ring(pts, bev)
+
+    poly0 = None
+    try:
+        poly0 = Polygon(pts).buffer(0)
+        if poly0.geom_type != "Polygon" or poly0.is_empty:
+            poly0 = None
+    except Exception:
+        poly0 = None
+    rcx, rcz = (float(poly0.centroid.x), float(poly0.centroid.y)) if poly0 is not None else (cx, cz)
+
+    # ---- rounded towers: compact glass towers get an elliptical footprint instead of box corners
+    if style == 3 and poly0 is not None and h >= 26.0 and h01(str(bi), 35) < 0.55:
+        rpts = _round_ring(poly0, 16)
+        if rpts:
+            pts = rpts
+
+    # ---- stepped tower: full-footprint podium, slimmer upper tower set back on top
+    tier_top = None
+    ring_hi = pts
+    if h >= 20.0 and style in (2, 3, 4) and poly0 is not None:
+        sf = 0.72 + 0.14 * h01(str(bi), 34)
+        pod = g + max(6.0, min(h * 0.42, 11.0 + 7.0 * h01(str(bi), 33)))
+        if top - pod > 7.0:
+            ring_hi = [(rcx + (p[0] - rcx) * sf, rcz + (p[1] - rcz) * sf) for p in pts]
+            tier_top = pod
+
     n = len(pts)
     wall_tint = WALL_TINTS[int(h01(str(bi), 7) * len(WALL_TINTS)) % len(WALL_TINTS)]
     if style == 3:
@@ -633,48 +814,19 @@ def add_building(chunks: dict, bi: int, b: dict):
         wall_tint = (0.86 + 0.1 * h01(str(bi), 10), 0.9, 0.96)
     elif style == 6:
         wall_tint = (0.78, 0.78, 0.76)
-    for i in range(n):
-        a = pts[i]
-        q = pts[(i + 1) % n]
-        ex, ez = q[0] - a[0], q[1] - a[1]
-        ln = math.hypot(ex, ez)
-        if ln < 0.05:
-            continue
-        nx2, nz2 = ez / ln, -ex / ln
-        mx, mz = (a[0] + q[0]) * 0.5, (a[1] + q[1]) * 0.5
-        if (mx - cx) * nx2 + (mz - cz) * nz2 < 0.0:
-            nx2, nz2 = -nx2, -nz2
-        nrm = (nx2, 0.0, nz2)
-        u0 = cum / 4.0
-        u1 = (cum + ln) / 4.0
-        cum += ln
 
-        def wall_strip(y0, y1, mat, v0, v1, ua, ub, tint=wall_tint):
-            surf = get_surf(chunks, key, mat)
-            p0 = (a[0], y0, a[1]); p1 = (q[0], y0, q[1]); p2 = (q[0], y1, q[1]); p3 = (a[0], y1, a[1])
-            # ensure vertex order yields outward normal; cull disabled anyway, normal explicit
-            surf.quad(p0, p1, p2, p3, normal=nrm, uvs=[(ua, v0), (ub, v0), (ub, v1), (ua, v1)], color=tint)
-
-        if style in (1, 2):
-            shop_top = g + 3.6
-            wall_strip(base, shop_top, "shopfront", 1.0 - (base - g) / 3.6, 0.0, u0, u1)
-            if top > shop_top + 0.4:
-                mat = "facade_shophouse" if style == 1 else "facade_residential"
-                wall_strip(shop_top, top, mat, 0.0, -(top - shop_top) / 3.3, u0, u1)
-        elif style == 3:
-            wall_strip(base, top, "glass_tower", -base / 4.0, -top / 4.0, u0, u1)
-        elif style == 4:
-            wall_strip(base, top, "facade_hotel", -base / 3.3, -top / 3.3, u0, u1)
-        elif style == 5:
-            wall_strip(base, top, "facade_industrial", -base / 3.5, -top / 3.5, u0, u1)
-        elif style == 6:
-            wall_strip(base, top, "roof_concrete", -base / 3.3, -top / 3.3, u0, u1)
-        else:
-            wall_strip(base, top, "facade_residential", -base / 3.3, -top / 3.3, u0, u1)
+    # ---- walls (podium + upper tower when the building is stepped)
+    if tier_top is not None:
+        _wall_ring(chunks, key, pts, rcx, rcz, base, tier_top, g, style, wall_tint)
+        _flat_cap(chunks, key, pts, tier_top, 0.66)
+        _parapet(chunks, key, pts, rcx, rcz, tier_top, 0.8, 0.58)
+        _wall_ring(chunks, key, ring_hi, rcx, rcz, tier_top, top, g, style, wall_tint)
+    else:
+        _wall_ring(chunks, key, pts, rcx, rcz, base, top, g, style, wall_tint)
 
     # ---- windows on plain concrete walls only: the painted facade tiles already show aligned
     # windows, frames and AC units, so extra glass quads on them looked doubled and messy
-    if style == 6 and top - base > 4.0:
+    if style == 6 and top - base > 4.0 and tier_top is None:
         for i in range(n):
             a = pts[i]
             q = pts[(i + 1) % n]
@@ -696,10 +848,12 @@ def add_building(chunks: dict, bi: int, b: dict):
             _add_windows_to_wall(chunks, key, a, q, wbase, wtop, style, bi, nx2, nz2, ln)
 
     # ---- balconies on residential / hotel / shophouse buildings (subset, to keep size sane)
-    if style in (0, 1, 2, 4) and top - g > 6.0 and h01(str(bi), 60) > 0.62:
+    if tier_top is None and style in (0, 1, 2, 4) and top - g > 6.0 and h01(str(bi), 60) > 0.62:
         _add_balconies(chunks, key, pts, cx, cz, g, top, style, bi)
 
-    # ---- footprint triangulation (for flat roofs)
+    # ---- roof sits on the upper tower ring when the building is stepped
+    pts = ring_hi
+    n = len(pts)
     tris = earclip(pts)
 
     # ---- roof

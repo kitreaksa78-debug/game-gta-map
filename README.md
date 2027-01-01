@@ -40,8 +40,19 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.8 (versionCode 9); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.9 (versionCode 10); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.9 · What's new in 1.0.9 (taller, less boxy buildings)
+- **អគារខ្ពស់ជាងមុន** (`tools/generate_world.py` → `_tall_height`): អគារកញ្ចក់ (tower) ខ្ពស់ដល់ ១២២ ម,
+  សណ្ឋាគារ ៨៨ ម, អគារពាណិជ្ជកម្ម ៥៦ ម, ផ្ទះជួរហាង ៣៨ ម, ផ្ទះ ២២ ម; កម្ពស់កណ្តាល ៧.៦ → **១១.៤ ម**,
+  អគារ ≥ ២០ ម កើនពី ~៥០ → **២៦៤** ក្នុង ២,៦៩៩។ កម្ពស់មានប្រែប្រួលបន្តិចតាមអគារ (១២%)។
+- **មិនមែនទ្រង់ទ្រាយជ្រុងៗទៀតទេ**: (១) **bevel ជ្រុង** — ជ្រុងខែ្វងទាំងអស់ត្រូវបានកាត់ជាមុខជម្រាលខ្លី (០.៣–១.៤ ម);
+  (២) **អគារថ្នាក់ជាន់ (setback tower)** ៦២ កន្លែង — ផ្នែកខាងក្រោមពេញ footprint (podium) + ខ្ពស់ជាងលើសស្តើងជាង ដកចេញពីគែម
+  មានដំបូលរាបជា terrace និងរបារព័ទ្ធជុំវិញ; (៣) **ប៉មមូល** ៧ កន្លែង — ប៉មកញ្ចក់ខ្ពស់មានប្លង់រាងពងក្រពើ ១៦ ជ្រុង។
+- city chunks កើន ៤៤៧k → ៤៩២k tris, ៧១ → ៧៨ MB។ ទំហំ footprint ពិត (OSM) និងប្លង់ផ្លូវ មិនបានប្ដូរ។
+- ពិនិត្យដោយរូបភាព **software rasterizer** (CPU, `preview_city.py` បណ្ដោះអាសន្ន) លើតំបន់ប៉ម — មិនមែនថតពីហ្គេមទេ;
+  smoke test + headless import មិនមាន error; មិនទាន់សាកលើទូរស័ព្ទ ឬវាស់ FPS។
 
 ### អ្វីថ្មីក្នុង 1.0.8 · What's new in 1.0.8 (full map, drivable car, error fixes)
 - **ជួសជុល error**៖ ដក FXAA ចេញ (GL Compatibility មិនស្គាល់ → warning `Screen-space AA is only available...`)
