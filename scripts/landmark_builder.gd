@@ -34,6 +34,9 @@ func build(map_data: KMapData, landmarks: Array) -> void:
 		var y := map_data.ground_y(x, z)
 		if ltype == "pier":
 			y = maxf(map_data.ground_y(x, z), 0.85)
+		if ltype == "stadium":
+			# the bowl sits on a platform that must clear the highest terrain point under it
+			y = map_data.ground_y(x, z) + 2.0
 		node.position = Vector3(x, y, z)
 		node.rotation.y = yaw
 		node.name = "LM_" + str(lm["name"]).replace(" ", "_").replace("&", "and")

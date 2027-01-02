@@ -109,6 +109,8 @@ LANDMARKS = [
      "lat": 10.63493, "lon": 103.50585, "clear_r": 32, "dest": True, "yaw": 0.0},
     {"name": "Serendipity Pier", "name_km": "កំពង់ផែសេរិនឌីពីធី", "type": "pier",
      "lat": 10.60625, "lon": 103.52137, "clear_r": 28, "dest": True, "yaw": 0.3},
+    {"name": "Preah Sihanouk Provincial Stadium", "name_km": "ពហុកីឡដ្ឋានខេត្តព្រះសីហនុ", "type": "stadium",
+     "lat": 10.6541133, "lon": 103.6047904, "clear_r": 80, "dest": True, "yaw": 0.0},
     {"name": "Downtown Sihanoukville", "name_km": "ផ្សារក្រុងព្រះសីហនុ", "type": "city_sign",
      "lat": 10.62205, "lon": 103.52234, "clear_r": 18, "dest": True, "yaw": 0.0},
     {"name": "One Golden Lion", "name_km": "តោមាសមួយ", "type": "golden_lion_one",

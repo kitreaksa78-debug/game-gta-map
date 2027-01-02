@@ -2,19 +2,19 @@
 
 ហ្គេមដើរទស្សនាផែនទីពិតនៃក្រុងព្រះសីហនុ / ខេត្តកំពង់សោម បង្កើតដោយ **Godot 4.8**។
 ផ្លូវ អគារ ឆ្នេរ ភ្នំ និងចម្ងាយគិតជាម៉ែត្រពិត មកពី OpenStreetMap និងទិន្នន័យ DEM។
-គ្មានឡាន និងគ្មានចរាចរណ៍នៅជំហាននេះទេ — អ្នកដើរ (ឬរត់) តាមផ្លូវពិត ទៅដល់គោលដៅ ២៩ កន្លែង។
+គ្មានឡាន និងគ្មានចរាចរណ៍នៅជំហាននេះទេ — អ្នកដើរ (ឬរត់) តាមផ្លូវពិត ទៅដល់គោលដៅ ៣០ កន្លែង។
 
 A real-map on-foot exploration game of Kampong Som / Sihanoukville in Godot 4.8: real OSM roads,
-buildings, beaches and DEM terrain, 31 hero landmarks, 29 destinations, A* road routing, touch
+buildings, beaches and DEM terrain, 32 hero landmarks, 30 destinations, A* road routing, touch
 controls, minimap, day/night cycle and Khmer/English HUD. No cars or traffic in this first step.
 
-## គោលដៅដែលអាចទៅបាន · Destinations (29)
+## គោលដៅដែលអាចទៅបាន · Destinations (30)
 Two Golden Lions Roundabout · Serendipity / Ochheuteal / Otres / Otres 2 / Sokha / Independence /
 Hawaii / Victory / Ratanak / Prek Treng beaches · Kbal Chhay Waterfall · Ream National Park ·
 Wat Leu · Wat Krom · Wat Otres · Wat Ream · Phsar Leu Market · Sihanoukville Railway Station ·
 Sihanoukville International Airport · Sihanoukville Autonomous Port · Independence Hotel ·
 Sokha Beach Resort · Queenco Hotel & Casino · Novotel Sihanoukville · Cambodia-Vietnam Friendship
-Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville
+Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville · Preah Sihanouk Provincial Stadium
 
 ## ការបញ្ជា · Controls
 | ទូរស័ព្ទ · Phone | កុំព្យូទ័រ · Desktop |
@@ -40,8 +40,18 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.12 (versionCode 13); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.13 (versionCode 14); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.13 · What's new in 1.0.13 (tower facades + stadium)
+- **អគារខ្ពស់ពិតប្រាកដជាប៉ម**: OSM ច្រើនសរសេរអគារខ្ពស់ (condo/hotel) ជា `building=house/yes`។
+  ឥឡូវ `tools/cpp/ksm_city.cpp` ប្រើកម្ពស់ពិត (Open Buildings 2.5D) ដើម្បីប្តូរ facade: ២២–៣៤ ម → ប៉មបែបសណ្ឋាគារ (style 4),
+  ៣៤–៤៦ ម → ៨០% កញ្ចក់ (style 3) / ២០% សណ្ឋាគារ, ៤៦ ម+ → ប៉មកញ្ចក់ (style 3) ជាមួយ podium + ប៉ម setback + antenna។
+  លទ្ធផល: ២,៦៩៩ អគារ → ៥៤ chunks, **១៥៩,០៦៦ tris, ២៥.២៥ MB** (ពីមុន ១៣៥,៦៨២ tris)។
+- **មហ៊ុនដ្ឋានថ្មី: Preah Sihanouk Provincial Stadium** (`stadium` landmark, ៦,៧៩២ tris) នៅទីតាំងគម្រោងពហុកីឡដ្ឋានខេត្តព្រះសីហនុ
+  (10.6541133, 103.6047904) — ទីលានបាល់ទាត់ + ផ្លូវរត់ + កៅអីខៀវ/ក្រហម ២ ជាន់ + ដំបូលក្រោល + ផ្ទាំងពិន្ទុ + បង្គោលភ្លើង ៤។ ជាគោលដៅទី ៣០។
+- **មើលឃើញផ្ទាល់ (Web build)**: ថតពីលើផ្ទៃក្រុង (`?at=-1700,620&pitch=40&dist=118`) ឃើញប៉មកញ្ចក់ខៀវខ្ពស់ៗ និង
+  អគារអាផាតមិនសសុទ្ធ។ (FPS ៧ ក្នុង browser preview ព្រោះជា software rendering — មិនបានវាស់លើទូរស័ព្ទទេ។)
 
 ### អ្វីថ្មីក្នុង 1.0.12 · What's new in 1.0.12 (real building heights)
 - **កម្ពស់អគារពិត**ពី Google Open Buildings 2.5D Temporal (ឆ្នាំ 2023, CC-BY 4.0 / ODbL 1.0):

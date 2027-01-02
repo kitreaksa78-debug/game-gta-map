@@ -1283,7 +1283,78 @@ def make_pier():
     return export_model(OUT / "pier.glb", mb, "pier")
 
 
+def make_stadium():
+    """Preah Sihanouk provincial stadium: oval bowl, pitch, running track, roof canopy, floodlights."""
+    mb = ModelBuilder()
+    RX_OUT, RZ_OUT = 55.0, 43.0
+    # flat concrete platform (hides the terrain under the bowl)
+    mb.box("concrete", (0, -2.75, 0), (120.0, 6.5, 98.0), color=(0.66, 0.65, 0.62))
+    YB = 0.5  # platform top
+    # pitch (green) + white lines + running track ring + low pitch wall
+    mb.box("lc_pitch", (0, YB + 0.06, 0), (60.0, 0.12, 40.0), color=(0.34, 0.62, 0.24))
+    for lx, lz, sx, sz in ((0, -20.0, 60.4, 0.4), (0, 20.0, 60.4, 0.4), (-30.0, 0, 0.4, 40.4), (30.0, 0, 0.4, 40.4),
+                           (0, 0, 0.4, 40.0)):
+        mb.box("road_mark_white", (lx, YB + 0.14, lz), (sx, 0.04, sz), color=(0.94, 0.94, 0.9))
+    mb.torus("road_mark_white", (0, YB + 0.14, 0), 6.0, 0.16, segs=24, sides=5, color=(0.94, 0.94, 0.9), yscale=0.12)
+    SEG = 44
+    for i in range(SEG):
+        t = i / SEG * math.tau
+        ct, st = math.cos(t), math.sin(t)
+        tx, tz = -RX_OUT * st, RZ_OUT * ct
+        yaw = math.atan2(tx, tz)   # local +z axis = tangent of the oval
+        # running track band (radial depth x, tangential length z)
+        mb.box("concrete", (ct * 40.0, YB + 0.10, st * 31.0), (8.2, 0.2, 6.6), yaw=yaw, color=(0.72, 0.33, 0.24))
+        # stands: three stepped tiers around the oval
+        seat = (0.14, 0.34, 0.62) if (i // 6) % 2 == 0 else (0.72, 0.2, 0.16)
+        mb.box("concrete", (ct * 45.5, YB + 1.4, st * 34.5), (5.0, 2.8, 7.9), yaw=yaw, color=(0.66, 0.65, 0.62))
+        mb.box("concrete", (ct * 45.8, YB + 2.9, st * 34.8), (4.8, 0.3, 7.8), yaw=yaw, color=seat)
+        mb.box("concrete", (ct * 48.8, YB + 4.6, st * 37.0), (4.6, 3.6, 8.1), yaw=yaw, color=(0.72, 0.70, 0.66))
+        mb.box("concrete", (ct * 48.9, YB + 6.5, st * 37.1), (4.4, 0.3, 8.0), yaw=yaw, color=seat)
+        mb.box("concrete", (ct * 52.3, YB + 6.2, st * 39.6), (3.6, 5.6, 8.3), yaw=yaw, color=(0.62, 0.61, 0.58))
+        mb.box("concrete", (ct * 52.2, YB + 9.0, st * 39.5), (3.4, 0.3, 8.2), yaw=yaw, color=seat)
+        # outer facade band
+        mb.box("concrete", (ct * RX_OUT, YB + 5.0, st * RZ_OUT), (0.7, 10.0, 8.8), yaw=yaw, color=(0.74, 0.73, 0.70))
+        mb.box("sign_blue" if (i // 11) % 2 == 0 else "sign_red", (ct * (RX_OUT + 0.35), YB + 8.6, st * (RZ_OUT + 0.3)),
+               (0.3, 1.2, 8.6), yaw=yaw, color=(0.16, 0.36, 0.66) if (i // 11) % 2 == 0 else (0.72, 0.16, 0.12))
+        # roof canopy over the main stand (+z side)
+        if st > 0.30:
+            mb.cylinder("metal_light", (ct * 52.0, YB + 9.0, st * 39.4), 0.32, 0.42, 8.6, segs=8, color=(0.74, 0.76, 0.78))
+            with mb.at(ct * 49.5, YB + 18.0, st * 37.6, yaw=yaw, roll=0.16):
+                mb.box("roof_metal", (0, 0, 0), (9.5, 0.35, 8.4), color=(0.86, 0.88, 0.9))
+            mb.box("sign_blue", (ct * 49.5, YB + 17.5, st * 37.6), (8.6, 0.5, 8.0), yaw=yaw, color=(0.16, 0.36, 0.66))
+    # low pitch perimeter wall + tunnel / teams benches
+    for i in range(SEG):
+        t = i / SEG * math.tau
+        ct, st = math.cos(t), math.sin(t)
+        yaw = math.atan2(-37.0 * st, 28.5 * ct)
+        mb.box("concrete", (ct * 37.0, YB + 0.7, st * 27.5), (0.35, 1.3, 6.0), yaw=yaw, color=(0.82, 0.81, 0.78))
+    for sx in (-1, 1):
+        mb.box("sign_blue", (sx * 9.0, YB + 1.5, 23.0), (8.0, 1.6, 1.4), color=(0.16, 0.36, 0.66))
+    # scoreboard at the north (-z) end
+    with mb.at(0.0, 0.0, -45.0):
+        mb.box("metal_dark", (0, 10.0, 0), (14.0, 6.0, 1.2), color=(0.2, 0.22, 0.25))
+        mb.box("glass_dark", (0, 10.0, 0.7), (12.6, 4.8, 0.2), color=(0.06, 0.1, 0.14))
+        for sx in (-6.0, 6.0):
+            mb.cylinder("metal_dark", (sx, YB, 0), 0.35, 0.45, 6.6, segs=8, color=(0.2, 0.22, 0.25))
+    # floodlight masts on four corners
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            px, pz = sx * (RX_OUT + 2.5), sz * (RZ_OUT - 4.0)
+            mb.cylinder("metal_light", (px, YB, pz), 0.45, 0.8, 28.0, segs=10, color=(0.74, 0.76, 0.78))
+            yaw_f = math.atan2(-px, -pz)
+            with mb.at(px, YB, pz, yaw=yaw_f):
+                mb.box("metal_dark", (0, 29.0, 0), (6.4, 3.0, 0.6), color=(0.22, 0.24, 0.27))
+                mb.box("emissive_warm", (0, 29.0, 0.42), (5.8, 2.4, 0.3), color=(1.0, 0.92, 0.72))
+    # entry plaza + ticket booths on the south (+z) side
+    mb.box("sidewalk", (0, YB + 0.06, 50.0), (26.0, 0.24, 10.0), color=(0.78, 0.77, 0.74))
+    for sx in (-10.0, 10.0):
+        mb.box("white_wall", (sx, YB + 1.8, 48.0), (5.0, 3.6, 4.0), color=(0.92, 0.9, 0.84))
+        mb.box("roof_tile", (sx, YB + 4.0, 48.0), (6.0, 0.5, 5.0), color=(0.72, 0.36, 0.26))
+    return export_model(OUT / "stadium.glb", mb, "stadium")
+
+
 BUILDERS = {
+    "stadium": make_stadium,
     "golden_lions": lambda: make_golden_lions(True),
     "golden_lion_one": lambda: make_golden_lions(False),
     "dragon": make_dragon,

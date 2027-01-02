@@ -884,8 +884,8 @@ func _run_smoke_test() -> void:
 	notes.append("props %d models, ocean mat shader=%s" % [prop_total, str(world.ocean_mat.shader != null)])
 
 	# --- landmarks + destinations
-	_check(landmark_builder.placed.size() == 31, "landmarks placed %d" % landmark_builder.placed.size(), fails, notes)
-	_check(dest_specs.size() == 29, "destinations %d" % dest_specs.size(), fails, notes)
+	_check(landmark_builder.placed.size() == 32, "landmarks placed %d" % landmark_builder.placed.size(), fails, notes)
+	_check(dest_specs.size() == 30, "destinations %d" % dest_specs.size(), fails, notes)
 	_check(landmark_builder.name_labels.size() >= 30, "real OSM building name labels %d" % landmark_builder.name_labels.size(), fails, notes)
 
 	# --- NPC pedestrians (C++ road-sample routes) + C++ detail models

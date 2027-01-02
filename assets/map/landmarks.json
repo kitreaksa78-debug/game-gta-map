@@ -348,6 +348,18 @@
   "z": 326.19
  },
  {
+  "name": "Preah Sihanouk Provincial Stadium",
+  "name_km": "ពហុកីឡដ្ឋានខេត្តព្រះសីហនុ",
+  "type": "stadium",
+  "lat": 10.6541133,
+  "lon": 103.6047904,
+  "clear_r": 80,
+  "dest": true,
+  "yaw": 0.0,
+  "x": 7088.81,
+  "z": -3219.17
+ },
+ {
   "name": "One Golden Lion",
   "name_km": "តោមាសមួយ",
   "type": "golden_lion_one",

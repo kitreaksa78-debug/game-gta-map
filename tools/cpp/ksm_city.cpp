@@ -849,6 +849,14 @@ int main(int argc, char** argv) {
         if (use_real) {
             // keep the modelled tall towers (style 2+) at least at their old height
             bheight = (style >= 2) ? std::max(double(real_h[bi]), double(h.height)) : double(real_h[bi]);
+            // OSM often maps real high-rise condos / hotels as plain "house" or "building=yes".
+            // The measured height is real, so give such buildings a tower / hotel facade.
+            if (h.kind != 4 && h.kind != 5 && h.kind != 10 && style <= 2 && bheight >= 22.0) {
+                if (bheight >= 46.0) style = 3;
+                else if (bheight >= 34.0) style = (h01(std::to_string(bi), 71) < 0.8) ? 3 : 4;
+                else style = 4;
+                roof = 0;
+            }
         }
         add_building(model, int(bi), style, roof, bheight, cx, cz, g, pts, use_real);
         ++built;
