@@ -31,7 +31,7 @@ Monument · Victory Hill · Serendipity Pier · Downtown Sihanoukville
 minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដើម (ស្រមោលថ្ងៃ FXAA ចម្ងាយមើល ១.៨ គ.ម)។ ហ្គេមបញ្ចុះទៅ **ទាប Low** តែពេល FPS ធ្លាក់ក្រោម ២០ ជាប់គ្នា ២ ដងប៉ុណ្ណោះ ហើយបង្កើនត្រឡប់មកខ្ពស់វិញបានតែ ១ ដងប៉ុណ្ណោះ (មិនលោតទៅមក)។ បើចុចប៊ូតុងគុណភាពដោយដៃ ជម្រើសនោះត្រូវបានរក្សាទុក។
 
 ## ទាញ APK សម្រាប់ទូរស័ព្ទ Android · Install the Android APK
-**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (61 MB, arm64-v8a, Android 7.0+, landscape)
+**ឯកសារ៖ [`build/KampongSomExplorer.apk`](build/KampongSomExplorer.apk)** (63.5 MB, arm64-v8a, Android 7.0+, landscape)
 - ទាញយកលើទូរស័ព្ទ realme ដោយបើក link នេះ៖
   `https://github.com/kitreaksa78-debug/game-gta-map/raw/main/build/KampongSomExplorer.apk`
 - បន្ទាប់មកបើក File Manager → Downloads → ចុចលើ `KampongSomExplorer.apk` → **Install**។
@@ -40,8 +40,20 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.11 (versionCode 12); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.12 (versionCode 13); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.12 · What's new in 1.0.12 (real building heights)
+- **កម្ពស់អគារពិត**ពី Google Open Buildings 2.5D Temporal (ឆ្នាំ 2023, CC-BY 4.0 / ODbL 1.0):
+  `tools/fetch_heights.py` ទាញ GeoTIFF (UTM 48N, 0.5 ម) ៨ tile ពី GCS ដោយមិនប្រើ account → grid 5 ម → `assets/map/building_heights.txt`។
+  **២,១៨៨ / ២,៦៩៩ អគារ** មានកម្ពស់ពិត (មាត់ ១១.៨ ម, អតិបរមា ៩៩.២ ម; ៤២០ អគារខ្ពស់ ៣០ ម+)។
+  ចំណុចសំខាន់: `tools/cpp/ksm_city.cpp` អានឯកសារនេះ; អគារដែលមានកម្ពស់ពិតប្រើកម្ពស់នោះផ្ទាល់ (គ្មាន boost តាម style) —
+  លទ្ធផល ១៣៥,៦៨២ tris, ២១.៥៦ MB។ ប៉ម style 2+ (ខ្ពស់ស្រាប់) យកកម្ពស់ធំជាងរវាងពិត និងចាស់។
+- Dev args ថ្មីលើ Web/desktop: `?pitch=35&dist=55` (កម្ពស់/ចម្ងាយកាមេរ៉ា)។
+- **សាករួច**: បានសាកបញ្ចូលរូបភាពផ្កាយរណប Sentinel-2 (EOX, 10 ម) ជា texture លើដី —
+  តែ shader ដីមិនដំណើរការត្រឹមត្រូវលើ WebGL (GL Compatibility) ដូច្នេះមិនបានបញ្ចូលក្នុងជំនួននេះទេ។
+- **ដែនកំណត់**: នៅតែមិនមែន photoreal ១០០% ដូច poster — អគារបង្កើតដោយ C++ (procedural) ពី OSM footprint + កម្ពស់ពិត។
+  គ្មាន photogrammetry mesh (Google Photorealistic 3D Tiles) ក្នុង APK ព្រោះ plugin Godot ត្រូវការ Forward+ Windows/Linux និងហាម offline។
 
 ### អ្វីថ្មីក្នុង 1.0.11 · What's new in 1.0.11 (buildings built in C++, not Python)
 - **ផ្ទះ និងអគារបង្កើតដោយ C++** ថ្មី `tools/cpp/ksm_city.cpp` (C++17 គ្មាន library ក្រៅ, GLB writer ផ្ទាល់ខ្លួន):

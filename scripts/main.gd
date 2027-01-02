@@ -396,6 +396,10 @@ func _setup_player() -> void:
 			TIME_PRESETS[0]["label"] = "ម៉ោង · %02d:%02d" % [int(hh), int(round(fmod(hh, 1.0) * 60.0))]
 		elif arg.begins_with("--yaw="):
 			cam_yaw_offset = deg_to_rad(float(arg.substr(6)))
+		elif arg.begins_with("--pitch="):
+			cam_pitch = deg_to_rad(clampf(float(arg.substr(8)), -5.0, 75.0))
+		elif arg.begins_with("--dist="):
+			cam_distance = clampf(float(arg.substr(7)), 4.2, 120.0)
 		elif arg.begins_with("--face="):
 			_start_face = deg_to_rad(float(arg.substr(7)))
 

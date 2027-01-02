@@ -449,10 +449,12 @@ void balconies(Ctx& c, const std::vector<P2>& pts, double cx, double cz, double 
 
 // ------------------------------------------------------------------ one building
 void add_building(Model& model, int bi, int style, int roof, double h0, double cx, double cz, double g,
-                  std::vector<P2> pts) {
+                  std::vector<P2> pts, bool real_h = false) {
     if (pts.size() < 3) return;
     const std::string key = std::to_string(bi);
-    double h = std::max(h0, tall_height(h0, style) * (1.0 + 0.12 * (h01(key, 31) - 0.5)));
+    // real height (Google Open Buildings 2.5D) is used as-is; guessed heights get the style boost
+    double h = real_h ? std::max(2.8, h0 * (1.0 + 0.03 * (h01(key, 31) - 0.5)))
+                      : std::max(h0, tall_height(h0, style) * (1.0 + 0.12 * (h01(key, 31) - 0.5)));
     double top = g + h;
     double base = g - 1.6;
     Ctx c{model};
@@ -798,6 +800,18 @@ int main(int argc, char** argv) {
     if (r.off + bpts.size() * 4 <= r.d.size()) std::memcpy(bpts.data(), r.d.data() + r.off, bpts.size() * 4);
     if (nb == 0) { std::fprintf(stderr, "[ksm_city] map parse failed\n"); return 1; }
 
+    // real building heights (optional): lines of "<building index> <height m>", 0 = no data
+    std::vector<float> real_h(nb, 0.0f);
+    size_t real_n = 0;
+    {
+        std::ifstream hf(root + "/assets/map/building_heights.txt");
+        int idx = 0; double hh = 0.0;
+        while (hf >> idx >> hh) {
+            if (idx >= 0 && idx < int(nb) && hh >= 2.5) { real_h[size_t(idx)] = float(hh); ++real_n; }
+        }
+    }
+    std::printf("[ksm_city] real heights: %zu / %u buildings\n", real_n, nb);
+
     auto height_at = [&](double x, double z) -> double {
         double fx = (x - min_x) / (max_x - min_x) * double(gn - 1);
         double fz = (z - min_z) / (max_z - min_z) * double(gn - 1);
@@ -830,7 +844,13 @@ int main(int argc, char** argv) {
         int style = h.style, roof = h.roof;
         std::pair<int, int> key{int(std::floor(cx / CITY_CELL)), int(std::floor(cz / CITY_CELL))};
         Model& model = chunks[key];
-        add_building(model, int(bi), style, roof, h.height, cx, cz, g, pts);
+        double bheight = h.height;
+        bool use_real = real_h[bi] >= 2.5f;
+        if (use_real) {
+            // keep the modelled tall towers (style 2+) at least at their old height
+            bheight = (style >= 2) ? std::max(double(real_h[bi]), double(h.height)) : double(real_h[bi]);
+        }
+        add_building(model, int(bi), style, roof, bheight, cx, cz, g, pts, use_real);
         ++built;
     }
 
