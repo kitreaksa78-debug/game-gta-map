@@ -31,12 +31,17 @@ void fragment() {
 	vec3 c_rock = texture(rock_tex, uv * 0.7 + vec2(0.37, 0.11)).rgb;
 	vec3 col = (c_sand * w.r + c_grass * w.g + c_rock * w.b) / tw;
 
-	vec3 forest = texture(forest_tex, uv * 0.55).rgb;
-	col = mix(col, forest * vec3(0.82, 0.9, 0.72), clamp(COLOR.a, 0.0, 1.0) * 0.82);
-
 	// macro variation: large soft patches + finer mottling, keeps big fields from looking flat
 	float m1 = texture(noise_tex, uv * 0.006 + vec2(0.21, 0.63)).r;
 	float m2 = texture(noise_tex, uv * 0.019 + vec2(0.53, 0.29)).g;
+
+	// forest floor: two scales so hills show jungle canopy patches, not one flat green
+	vec3 forest = texture(forest_tex, uv * 0.55).rgb;
+	vec3 forest2 = texture(forest_tex, uv * 0.21 + vec2(0.37, 0.59)).rgb;
+	forest = mix(forest, forest * forest2 * 2.0, 0.5);
+	forest *= 0.82 + 0.36 * m1;
+	forest = mix(forest, forest * vec3(1.22, 1.14, 0.78), smoothstep(0.55, 0.88, m2) * 0.45);
+	col = mix(col, forest * vec3(0.86, 0.94, 0.74), clamp(COLOR.a, 0.0, 1.0) * 0.80);
 	float macro = clamp(m1 * 0.6 + m2 * 0.4, 0.0, 1.0);
 	col *= mix(0.70, 1.20, macro);
 	col = mix(col, col * vec3(1.10, 1.02, 0.82), smoothstep(0.52, 0.88, m1) * 0.55);

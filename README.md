@@ -40,8 +40,20 @@ minimap។ គុណភាព **ខ្ពស់ High** ជាលំនាំដ�
 - បើ Google Play Protect សួរ សូមជ្រើស **Install anyway** (APK ចុះហត្ថលេខាដោយ key ផ្ទាល់ខ្លួន មិនមែន Play Store)។
 - ឬតាម USB៖ បើក USB debugging រួច `adb install -r build/KampongSomExplorer.apk`។
 - App ឈ្មោះ **Kampong Som Explorer** ក្នុង launcher; មិនត្រូវការ Internet ទេ (ផែនទីនៅក្នុង APK)។
-- Package `com.kitreaksa.kampongsom`, version 1.0.13 (versionCode 14); signature schemes v2 + v3។
+- Package `com.kitreaksa.kampongsom`, version 1.0.14 (versionCode 15); signature schemes v2 + v3។
 - ពេលលេងលើកដំបូង សូមចាំបន្តិចឱ្យផ្ទុកផែនទី និងអគារ (129 chunks)។ បើ FPS ទាប ហ្គេមនឹងបញ្ចុះគុណភាពដោយខ្លួនឯង។
+
+### អ្វីថ្មីក្នុង 1.0.14 · What's new in 1.0.14 (high-resolution ground + foliage textures)
+- **រូបភាពដី ភ្នំ ផ្លូវ ដើមឈើ កម្រិតខ្ពស់** (procedural ទាំងអស់ក្នុង `tools/generate_textures.py` — គ្មានរូបក្រៅ):
+  - `grass` `rock` `asphalt` `sidewalk` `sand` `forest_floor` ៥១២ → **១០២៤ px**; `bark` ២៥៦ → ៥១២; `tree_leaf` ៥១២ → **១០២៤**; `palm_frond`/`banana_leaf` ៥១២×២៥៦ → **១០២៤×៥១២**។
+    (ផ្លូវ ១ tile = ៦ ម, ដី ១ tile = ១០ ម → ស្រួចជាងមុន ២ ដង)
+  - Grass: ៣ កម្រិតពណ៌ (ស្រមោល → បៃតង → កំពូលស្មៅភ្លឺ), ស្នាមស្មៅបញ្ឈរ និងចន្លោះងងឹតរវាងគុម្ព។
+  - Rock (ភ្នំ): ថ្មប្រផេះ-ត្នោត ស្រទាប់ ស្នាមប្រេះ និងស្លែបៃតងបន្តិច។
+  - Asphalt (ផ្លូវ): ខ្សាច់ថ្ម ២ ទំហំ + ស្នាមប្រេះ + បំណែកថ្មភ្លឺ។ Sidewalk: ក្បឿង ៤×៤ មាន bevel និងស្លែតាមថ្នេរ។
+  - ដើមឈើ: `tree_leaf` ១៣ គុម្ព ស្លឹក ២ ពណ៌ (ថ្ងៃ/ស្រមោល), `palm_frond` ៤៦ គូស្លឹក, `banana_leaf` ស្លឹកធំ ១០២៤ px; `forest_floor` មានស្លឹកជ្រុះ/ចន្លោះងងឹត។
+  - `shaders/terrain.gdshader`: ព្រៃស្រទាប់ ២ scale (macro patch) ដើម្បីកុំឱ្យភ្នំរាបស្មើពណ៌តែមួយ។
+- **ពិនិត្យ**: `--import` ✅, smoke `SMOKE_TEST_PASS` ✅, Web export ✅ (index_v17.pck ៤៦.៩ MB), បើកលេងក្នុង browser មើលរូបថត (ផ្លូវ/ឆ្នេរ, ភ្នំ Wat Leu, ទីក្រុង) —
+  console មានតែ warning WebGL ។ មិនបានសាកលើទូរស័ព្ទ និងមិនបានវាស់ FPS លើទូរស័ព្ទទេ។
 
 ### អ្វីថ្មីក្នុង 1.0.13 · What's new in 1.0.13 (tower facades + stadium)
 - **អគារខ្ពស់ពិតប្រាកដជាប៉ម**: OSM ច្រើនសរសេរអគារខ្ពស់ (condo/hotel) ជា `building=house/yes`។

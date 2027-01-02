@@ -91,129 +91,155 @@ def draw_wrapped_line(draw, pts, fill, width):
 
 # --------------------------------------------------------------------------- ground
 def make_asphalt():
-    S = 512
+    S = 1024
+    k = S / 512.0
     fine = noise(S, 0.6, 101)
     coarse = noise(S, 2.2, 102)
-    base = 48 + coarse * 14 + fine * 12
+    base = 46 + coarse * 14 + fine * 12
     arr = np.stack([base, base * 1.01, base * 1.05], axis=-1)
-    # aggregate stones
+    # aggregate stones in two sizes: dark tarmac + grey gravel + bright chips
     stones = noise(S, 0.15, 103)
+    chips = noise(S, 0.05, 113)
     mask = stones > 0.73
-    arr[mask] = np.array([125, 126, 128]) * (0.8 + 0.3 * coarse[mask, None])
+    arr[mask] = np.array([124, 125, 128]) * (0.8 + 0.3 * coarse[mask, None])
+    bright = chips > 0.86
+    arr[bright] = arr[bright] * 0.55 + np.array([170, 168, 160]) * 0.45
     dark_stones = stones < 0.2
-    arr[dark_stones] *= 0.72
+    arr[dark_stones] *= 0.70
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(img)
     r = np.random.default_rng(104)
-    for _ in range(7):
+    for _ in range(9):
         x, y = r.uniform(0, S), r.uniform(0, S)
         ang = r.uniform(0, math.tau)
         pts = [(x, y)]
-        for _k in range(r.integers(6, 14)):
+        for _k in range(int(r.integers(6, 14))):
             ang += r.uniform(-0.7, 0.7)
-            step = r.uniform(8, 26)
+            step = r.uniform(8, 26) * k
             x += math.cos(ang) * step
             y += math.sin(ang) * step
             pts.append((x, y))
-        draw_wrapped_line(d, pts, (24, 24, 26), 2)
+        draw_wrapped_line(d, pts, (22, 22, 24), int(2 * k))
     arr = np.asarray(img, dtype=np.float32)
-    # subtle oil patches
     patch = noise(S, 2.8, 105)
     arr *= (0.86 + 0.24 * patch[..., None])
     save_rgb("asphalt.png", arr)
     h = fine * 0.5 + (stones > 0.73) * 0.45 - (stones < 0.2) * 0.2 + coarse * 0.2
     save_rgb("asphalt_normal.png", normal_map(h, 2.8))
 
-
 def make_sidewalk():
-    S = 512
+    S = 1024
+    k = S / 512.0
     n = noise(S, 1.7, 111)
-    base = 148 + n * 22
+    m = noise(S, 0.7, 119)
+    base = 148 + n * 22 + m * 8
     arr = np.stack([base, base * 0.99, base * 0.95], axis=-1)
     # 4x4 pavers with joints
     step = S // 4
     yy, xx = np.mgrid[0:S, 0:S]
     jx = (xx % step)
     jy = (yy % step)
-    joint = (jx < 5) | (jy < 5)
-    # per-paver tint
+    jw = int(5 * k)
+    joint = (jx < jw) | (jy < jw)
+    # per-paver tint + bevel highlight along the top/left edge
     pid = (yy // step) * 4 + (xx // step)
     r = np.random.default_rng(112)
     tints = r.uniform(0.86, 1.08, 16)
     arr *= tints[pid][..., None]
-    arr[joint] *= 0.48
+    edge = ((jx >= jw) & (jx < jw * 3)) | ((jy >= jw) & (jy < jw * 3))
+    arr[edge] *= 1.07
+    arr[joint] *= 0.46
     moss = noise(S, 1.9, 113)
-    joint_band = ((jx < 9) | (jy < 9)) & (moss > 0.52)
+    joint_band = ((jx < jw * 2) | (jy < jw * 2)) & (moss > 0.52)
     arr[joint_band] = arr[joint_band] * 0.55 + np.array([52, 68, 36]) * 0.45
     save_rgb("sidewalk.png", arr)
     h = (joint.astype(np.float32) * -1.0) + n * 0.08
     save_rgb("sidewalk_normal.png", normal_map(h, 2.2))
 
-
 def make_sand():
-    S = 512
+    S = 1024
+    k = S / 512.0
     ripple = noise_aniso(S, 0.35, 2.2, 121)
     yy, xx = np.mgrid[0:S, 0:S]
     # soft wind ripples: low contrast so the beach does not show hard stripes at grazing angles
-    waves = 0.5 + 0.5 * np.sin((xx * 0.030 + ripple * 6.0) + yy * 0.008)
+    waves = 0.5 + 0.5 * np.sin((xx * 0.030 * k + ripple * 6.0) + yy * 0.008 * k)
     waves = waves * 0.5 + 0.5 * noise(S, 1.6, 125)
     fine = noise(S, 0.5, 122)
+    grains = noise(S, 0.12, 127)
     coarse = noise(S, 2.4, 123)
     base = lerp_color((208, 184, 142), (240, 224, 186), coarse * 0.65 + waves * 0.35)
-    base *= (0.92 + 0.17 * fine[..., None])
-    # shell specks
+    base *= (0.92 + 0.17 * fine[..., None]) * (0.97 + 0.07 * grains[..., None])
+    # shell specks (two sizes)
     specks = noise(S, 0.1, 124)
     base[specks > 0.78] = [240, 234, 220]
     base[(specks < 0.13)] *= 0.7
     save_rgb("sand.png", base)
-    h = waves * 0.55 + fine * 0.18 + coarse * 0.25
+    h = waves * 0.55 + fine * 0.18 + coarse * 0.25 + grains * 0.15
     save_rgb("sand_normal.png", normal_map(h, 2.4))
 
-
 def make_grass():
-    S = 512
-    blades = noise_aniso(S, 2.0, 0.45, 131)
+    S = 1024
+    blades = noise_aniso(S, 2.6, 0.22, 131)
+    blades2 = noise_aniso(S, 3.4, 0.10, 135)
     clump = noise(S, 2.2, 132)
     fine = noise(S, 0.4, 133)
-    t = np.clip(clump * 0.55 + blades * 0.45, 0, 1)
-    arr = lerp_color((42, 82, 30), (112, 142, 56), t)
-    arr = arr * (0.82 + 0.36 * fine[..., None])
-    dry = noise(S, 1.8, 134) > 0.66
-    arr[dry] = arr[dry] * 0.65 + np.array([150, 136, 66]) * 0.35
+    t = np.clip(clump * 0.34 + blades * 0.42 + blades2 * 0.24, 0, 1)
+    # tropical ground cover: deep shadow green -> mid green -> sunlit yellow-green
+    dark = np.array([26, 62, 22], dtype=np.float32)
+    mid = np.array([66, 116, 38], dtype=np.float32)
+    lite = np.array([128, 164, 64], dtype=np.float32)
+    arr = np.where(t[..., None] < 0.5,
+                   dark + (mid - dark) * (t[..., None] * 2.0),
+                   mid + (lite - mid) * ((t[..., None] - 0.5) * 2.0))
+    # dark gaps between tufts + bright blade tips for depth
+    gaps = noise(S, 1.2, 137)
+    arr *= (0.74 + 0.30 * gaps[..., None] + 0.16 * fine[..., None] - 0.08)
+    tips = noise(S, 0.10, 136) > 0.80
+    arr[tips] = arr[tips] * 0.55 + np.array([154, 180, 88]) * 0.45
+    dry = noise(S, 1.8, 134) > 0.74
+    arr[dry] = arr[dry] * 0.74 + np.array([148, 134, 62]) * 0.26
     save_rgb("grass.png", arr)
-    h = blades * 0.6 + fine * 0.25 + clump * 0.2
-    save_rgb("grass_normal.png", normal_map(h, 2.0))
-
+    h = blades * 0.5 + blades2 * 0.28 + fine * 0.22 + clump * 0.16
+    save_rgb("grass_normal.png", normal_map(h, 2.2))
 
 def make_rock():
-    S = 512
+    S = 1024
+    k = S / 512.0
     n1 = noise(S, 1.9, 141)
     n2 = noise(S, 2.7, 142)
     fine = noise(S, 0.5, 143)
+    grit = noise(S, 0.14, 147)
     strata = 0.5 + 0.5 * np.sin(np.linspace(0, math.tau * 3, S)[:, None] + n1 * 5.0)
-    t = np.clip(n1 * 0.5 + n2 * 0.3 + strata * 0.25, 0, 1)
-    arr = lerp_color((74, 68, 60), (156, 146, 128), t) * (0.82 + 0.3 * fine[..., None])
+    t = np.clip(n1 * 0.45 + n2 * 0.3 + strata * 0.25, 0, 1)
+    arr = lerp_color((62, 56, 48), (172, 160, 138), t) * (0.82 + 0.26 * fine[..., None] + 0.08 * grit[..., None])
+    # crevices
     cracks = noise(S, 1.2, 144)
     cm = np.abs(cracks - 0.5) < 0.015
-    arr[cm] *= 0.45
+    arr[cm] *= 0.42
+    # moss / lichen on the flatter, damper patches (tropical hills stay green-grey)
+    moss = noise(S, 2.0, 145) * (0.55 + 0.45 * n2)
+    mm = moss > 0.56
+    arr[mm] = arr[mm] * 0.72 + np.array([70, 92, 44]) * 0.28
+    mm2 = moss > 0.68
+    arr[mm2] = arr[mm2] * 0.68 + np.array([104, 124, 58]) * 0.32
     save_rgb("rock.png", arr)
-    h = n1 * 0.55 + n2 * 0.3 + strata * 0.25 - cm * 0.5 + fine * 0.15
+    h = n1 * 0.5 + n2 * 0.3 + strata * 0.25 - cm * 0.6 + fine * 0.15 + grit * 0.1
     save_rgb("rock_normal.png", normal_map(h, 3.2))
 
-
 def make_forest_floor():
-    S = 512
+    S = 1024
     a = noise(S, 1.7, 151)
     b = noise(S, 0.8, 152)
     c = noise(S, 2.5, 153)
-    arr = lerp_color((36, 48, 24), (86, 82, 46), a * 0.6 + b * 0.4) * (0.75 + 0.5 * c[..., None])
+    arr = lerp_color((30, 44, 22), (88, 86, 46), a * 0.6 + b * 0.4) * (0.72 + 0.52 * c[..., None])
+    # leaf litter: scattered brown / yellow leaves
     specks = noise(S, 0.3, 154)
-    arr[specks > 0.8] = [128, 108, 62]
-    arr[specks < 0.15] = [20, 30, 16]
+    arr[specks > 0.82] = [132, 110, 62]
+    arr[specks < 0.14] = [18, 28, 14]
+    litter = noise(S, 0.18, 155) > 0.84
+    arr[litter] = arr[litter] * 0.5 + np.array([110, 96, 46]) * 0.5
     save_rgb("forest_floor.png", arr)
 
-
-# --------------------------------------------------------------------------- facades
 def _wall_base(S, seed, col=(232, 226, 212), variation=0.1):
     n = noise(S, 2.0, seed)
     fine = noise(S, 0.5, seed + 1)
@@ -637,20 +663,23 @@ def make_concrete_and_stone():
 
 
 def make_bark():
-    S = 256
+    S = 512
+    k = S / 256.0
     ridges = noise_aniso(S, 0.5, 2.6, 401)
     rings = noise_aniso(S, 2.8, 0.8, 402)
+    fine = noise(S, 0.4, 403)
     yy, xx = np.mgrid[0:S, 0:S]
-    ring = 0.5 + 0.5 * np.sin(yy * math.tau / 32.0 + ridges * 3.0)
-    t = np.clip(ridges * 0.55 + rings * 0.25 + ring * 0.2, 0, 1)
-    arr = lerp_color((68, 56, 42), (146, 128, 98), t)
+    ring = 0.5 + 0.5 * np.sin(yy * math.tau / (32.0 * k) + ridges * 3.0)
+    t = np.clip(ridges * 0.5 + rings * 0.25 + ring * 0.2 + fine * 0.05, 0, 1)
+    arr = lerp_color((58, 48, 36), (152, 134, 104), t)
     cracks = np.abs(ridges - 0.5) < 0.03
-    arr[cracks] *= 0.5
+    arr[cracks] *= 0.45
+    # pale lichen patches
+    lich = noise(S, 1.6, 404) > 0.72
+    arr[lich] = arr[lich] * 0.65 + np.array([146, 150, 120]) * 0.35
     save_rgb("bark.png", arr)
-    save_rgb("bark_normal.png", normal_map(ridges * 0.8 + ring * 0.3, 2.8))
+    save_rgb("bark_normal.png", normal_map(ridges * 0.8 + ring * 0.3 + fine * 0.1, 2.8))
 
-
-# --------------------------------------------------------------------------- foliage (RGBA)
 def _new_rgba(S, W=None):
     W = W or S
     return Image.new("RGBA", (W, S), (0, 0, 0, 0))
@@ -676,41 +705,42 @@ def _leaf_shape(d: ImageDraw.ImageDraw, x, y, length, width, angle, col, vein_co
 
 
 def make_palm_frond():
-    W, H = 512, 256
+    W, H = 1024, 512
+    k = W / 512.0
     img = _new_rgba(H, W)
     d = ImageDraw.Draw(img)
     r = np.random.default_rng(411)
     base_y = H // 2
     # rachis
-    d.line([(4, base_y), (W - 8, base_y)], fill=(96, 118, 48, 255), width=7)
-    d.line([(4, base_y + 2), (W - 8, base_y + 2)], fill=(72, 92, 36, 255), width=3)
-    n_pairs = 34
+    d.line([(4 * k, base_y), (W - 8 * k, base_y)], fill=(96, 118, 48, 255), width=int(7 * k))
+    d.line([(4 * k, base_y + 2 * k), (W - 8 * k, base_y + 2 * k)], fill=(72, 92, 36, 255), width=int(3 * k))
+    n_pairs = 46
     for i in range(n_pairs):
         t = i / (n_pairs - 1)
-        x = 18 + t * (W - 40)
+        x = 18 * k + t * (W - 40 * k)
         env = math.sin(math.pi * min(1.0, t * 1.08 + 0.04)) ** 0.55
-        length = (18 + 96 * env) * (1.0 - 0.42 * t)
+        length = (18 + 96 * env) * k * (1.0 - 0.42 * t)
         for side in (-1, 1):
             ang = math.radians(62 - 24 * t) * side
             col_g = int(72 + 52 * r.random())
             col = (int(30 + 24 * r.random()), col_g, int(24 + 18 * r.random()), 255)
-            _leaf_shape(d, x, base_y, length, 11 + 3 * r.random(), ang, col,
+            _leaf_shape(d, x, base_y, length, (11 + 3 * r.random()) * k, ang, col,
                         (int(60 + 26 * r.random()), col_g + 24, 42, 255))
     # tip
-    _leaf_shape(d, W - 76, base_y, 74, 12, 0, (66, 118, 42, 255), (98, 150, 62, 255))
-    img = img.filter(ImageFilter.GaussianBlur(0.4))
+    _leaf_shape(d, W - 76 * k, base_y, 74 * k, 12 * k, 0, (66, 118, 42, 255), (98, 150, 62, 255))
+    img = img.filter(ImageFilter.GaussianBlur(0.4 * k))
     img.save(TEX / "palm_frond.png")
 
-
 def make_tree_leaf():
-    S = 512
+    S = 1024
+    k = S / 512.0
     img = _new_rgba(S)
     d = ImageDraw.Draw(img)
     r = np.random.default_rng(421)
-    # several branch clusters
-    for cluster in range(9):
-        cx = S * 0.5 + r.normal(0, 110)
-        cy = S * 0.5 + r.normal(0, 100)
+    # several branch clusters (more leaves at 1024 px so crowns look dense and sharp)
+    for cluster in range(13):
+        cx = S * 0.5 + r.normal(0, 105 * k)
+        cy = S * 0.5 + r.normal(0, 96 * k)
         for tw in range(4):
             ang = r.uniform(0, math.tau)
             steps = int(r.integers(3, 7))
@@ -718,54 +748,56 @@ def make_tree_leaf():
             prev = None
             for st in range(steps):
                 a2 = ang + r.normal(0, 0.5)
-                nx = x + math.cos(a2) * r.uniform(24, 42)
-                ny = y + math.sin(a2) * r.uniform(24, 42)
+                nx = x + math.cos(a2) * r.uniform(24, 42) * k
+                ny = y + math.sin(a2) * r.uniform(24, 42) * k
                 if prev is not None:
-                    d.line([prev, (nx, ny)], fill=(64, 50, 32, 255), width=5)
+                    d.line([prev, (nx, ny)], fill=(64, 50, 32, 255), width=int(5 * k))
                 prev = (nx, ny)
-                # 2-3 leaves on each node
-                for _ in range(int(r.integers(2, 4))):
+                # 3-4 leaves on each node, two green tones (sun / shade)
+                for _ in range(int(r.integers(3, 5))):
                     la = r.uniform(0, math.tau)
-                    ll = r.uniform(34, 62)
+                    ll = r.uniform(30, 58) * k
                     lw = ll * r.uniform(0.42, 0.58)
-                    g = int(76 + 66 * r.random())
-                    col = (int(26 + 30 * r.random()), g, int(20 + 22 * r.random()), 255)
+                    if r.random() < 0.3:
+                        g = int(52 + 30 * r.random())
+                        col = (int(18 + 16 * r.random()), g, int(16 + 14 * r.random()), 255)
+                    else:
+                        g = int(86 + 66 * r.random())
+                        col = (int(26 + 30 * r.random()), g, int(20 + 22 * r.random()), 255)
                     _leaf_shape(d, nx, ny, ll, lw, la, col, (min(255, col[0] + 22), min(255, g + 34), min(255, col[2] + 16), 255))
                 x, y = nx, ny
-    # soft blur on alpha edge only slightly
     img.save(TEX / "tree_leaf.png")
 
-
 def make_banana_leaf():
-    W, H = 512, 256
+    W, H = 1024, 512
+    k = W / 512.0
     img = _new_rgba(H, W)
     d = ImageDraw.Draw(img)
     r = np.random.default_rng(431)
     # big paddle leaf from left base to right tip
-    for t in range(48):
-        u = t / 47.0
-        x = 16 + u * (W - 40)
-        half = math.sin(math.pi * min(1.0, u * 0.96 + 0.03)) ** 0.55 * 96 * (1.0 - 0.18 * u)
+    for t in range(96):
+        u = t / 95.0
+        x = 16 * k + u * (W - 40 * k)
+        half = math.sin(math.pi * min(1.0, u * 0.96 + 0.03)) ** 0.55 * 96 * k * (1.0 - 0.18 * u)
         # wavy edge
-        half += math.sin(u * 40) * 3
+        half += math.sin(u * 40) * 3 * k
         col = (int(52 + 30 * u + 14 * r.random()), int(106 + 44 * u + 16 * r.random()), int(32 + 20 * r.random()), 255)
-        d.line([(x, H // 2 - half), (x, H // 2 + half)], fill=col, width=12)
+        d.line([(x, H // 2 - half), (x, H // 2 + half)], fill=col, width=int(12 * k) + 1)
     # split tears (alpha cuts)
-    for _ in range(9):
-        x = int(r.integers(60, W - 30))
+    for _ in range(11):
+        x = int(r.integers(int(60 * k), W - int(30 * k)))
         side = r.choice([-1, 1])
-        y0 = H // 2 + side * int(r.integers(20, 60))
-        y1 = H // 2 + side * int(r.integers(70, 100))
-        d.line([(x, y0), (x + 4, y1)], fill=(0, 0, 0, 0), width=int(r.integers(3, 7)))
+        y0 = H // 2 + side * int(r.integers(int(20 * k), int(60 * k)))
+        y1 = H // 2 + side * int(r.integers(int(70 * k), int(100 * k)))
+        d.line([(x, y0), (x + 4 * k, y1)], fill=(0, 0, 0, 0), width=int(r.integers(int(3 * k), int(7 * k))))
     # midrib + veins
-    d.line([(10, H // 2), (W - 20, H // 2)], fill=(150, 170, 84, 255), width=7)
-    d.line([(10, H // 2 + 3), (W - 20, H // 2 + 3)], fill=(96, 122, 54, 255), width=2)
-    for i in range(20):
-        x = 40 + i * 22
-        d.line([(x, H // 2), (x - 16, H // 2 - 70)], fill=(112, 142, 62, 150), width=2)
-        d.line([(x, H // 2), (x - 16, H // 2 + 70)], fill=(112, 142, 62, 150), width=2)
+    d.line([(10 * k, H // 2), (W - 20 * k, H // 2)], fill=(150, 170, 84, 255), width=int(7 * k))
+    d.line([(10 * k, H // 2 + 3 * k), (W - 20 * k, H // 2 + 3 * k)], fill=(96, 122, 54, 255), width=int(2 * k))
+    for i in range(40):
+        x = 40 * k + i * 22 * k
+        d.line([(x, H // 2), (x - 16 * k, H // 2 - 70 * k)], fill=(112, 142, 62, 150), width=int(2 * k))
+        d.line([(x, H // 2), (x - 16 * k, H // 2 + 70 * k)], fill=(112, 142, 62, 150), width=int(2 * k))
     img.save(TEX / "banana_leaf.png")
-
 
 def make_awning_stripes():
     S = 256
